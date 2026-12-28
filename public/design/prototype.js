@@ -283,7 +283,6 @@ function bindFader(input, item, faders) {
   function startBalance() {
     const state = mixer.read(busId);
     const start = readControl(item, state);
-    if (start.muted) return;
     const peers = [];
     for (const peer of faders) {
       if (peer.item === item) continue;
@@ -295,15 +294,15 @@ function bindFader(input, item, faders) {
           : { down: level + 90, up: 10 - level };
       peers.push({ ...travel, level, set: peer.set });
     }
-    if (!peers.length) return;
     bank.classList.add("balancing");
     if (native) Haptics.selectionChanged().catch(() => {});
     return {
       peers,
       level: start.level,
       valueAt(position) {
-        // Extend the top segment beyond the rail. The selected fader stops
-        // at its ceiling, but the others can still make room for it.
+        // Keep the held fader fixed even when there is nothing else to move.
+        if (!peers.length) return start.level;
+        // Extend the virtual drag above the rail for a fader at its ceiling.
         const target =
           position < 0
             ? scale[0][0] * (1 - position / scale[1][1])
@@ -317,8 +316,8 @@ function bindFader(input, item, faders) {
     cap,
     hold: item.kind === "master" ? null : startBalance,
     update(value, balance) {
-      set(value);
       if (balance) balancePeers(balance.peers, value - balance.level);
+      else set(value);
       writeLive();
       if (motion.matches) updateMeters();
     },
