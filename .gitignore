@@ -17,6 +17,9 @@ node_modules
 /src-cordova/www
 
 # Capacitor related directories and files
+/.capgo
+/.capgo_key_v2
+/.capgo_key_v2.pub
 /src-capacitor/www
 /src-capacitor/node_modules
 
@@ -24,3 +27,15 @@ node_modules
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+
+.firebase/
+*-debug.log
+*.jks
+*.keystore
+*.p8
+*.ipa
+*.aab
+*.apk
+public/design/bundle.js
+/bridge/rust/target/
+/bridge/WING Bridge.app/

@@ -1,0 +1,55 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function googleUser() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.firebase.sign_in_provider == 'google.com';
+    }
+    // Only the pre-existing shared stage uses the original access list.
+    function sharedEditor() {
+      return googleUser()
+        && get(/databases/$(database)/documents/admins/$(request.auth.token.email)).data.enabled == true;
+    }
+    match /private/stage {
+      allow get, create, update: if sharedEditor();
+    }
+    match /shows/{id} {
+      allow get: if googleUser() && (resource == null || resource.data.owner == request.auth.uid);
+      allow list: if googleUser() && resource.data.owner == request.auth.uid;
+      allow create, update: if googleUser() && id.matches('[a-zA-Z0-9]{20}')
+        && (resource == null || resource.data.owner == request.auth.uid)
+        && request.resource.data.owner == request.auth.uid
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 64;
+    }
+    match /sessions/{key} {
+      function owns(data) {
+        return googleUser() && ('show' in data
+          ? data.show is string && data.show.matches('[a-zA-Z0-9]{20}')
+            && getAfter(/databases/$(database)/documents/shows/$(data.show)).data.owner == request.auth.uid
+          : sharedEditor());
+      }
+      function validSession() {
+        return key.matches('[a-f0-9]{64}')
+          && request.resource.data.keys().hasOnly(['payload', 'show'])
+          && request.resource.data.payload is string;
+      }
+      allow get: if key.matches('[a-f0-9]{64}');
+      allow create: if validSession() && owns(request.resource.data);
+      allow update: if validSession() && owns(resource.data)
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['show']);
+      allow delete: if owns(resource.data);
+      // Only a bounded, encrypted rehearsal preset may be saved by musicians.
+      match /presets/current {
+        allow get: if exists(/databases/$(database)/documents/sessions/$(key));
+        allow create, update: if exists(/databases/$(database)/documents/sessions/$(key))
+          && request.resource.data.keys().hasOnly(['payload'])
+          && request.resource.data.payload is string
+          && request.resource.data.payload.size() < 20000;
+        allow delete: if owns(get(/databases/$(database)/documents/sessions/$(key)).data);
+      }
+    }
+  }
+}

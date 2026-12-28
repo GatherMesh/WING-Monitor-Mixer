@@ -1,0 +1,26 @@
+[package]
+name = "wing-bridge"
+edition = "2024"
+version = "0.1.0"
+publish = false
+
+[dependencies]
+anyhow = "1"
+base64 = "0.22"
+futures-util = "0.3"
+reqwest = { version = "0.12", default-features = false, features = [
+  "json",
+  "rustls-tls"
+] }
+ring = "0.17"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = [
+  "macros",
+  "rt-multi-thread",
+  "net",
+  "time",
+  "signal",
+  "sync"
+] }
+tokio-tungstenite = { version = "0.28", features = ["rustls-tls-webpki-roots"] }

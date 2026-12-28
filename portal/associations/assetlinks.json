@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.gathermesh.monitormixer",
+      "sha256_cert_fingerprints": [
+        "38:26:F3:93:E5:9D:A2:62:50:09:18:34:04:CB:08:93:77:FF:36:1A:94:3E:38:30:5E:74:36:2D:1B:2B:85:09"
+      ]
+    }
+  }
+]

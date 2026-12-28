@@ -6,6 +6,10 @@ export default defineConfig({
   ignorePatterns: [
     "**/node_modules/",
     "dist/",
+    "ios/",
+    "android/",
+    ".firebase/",
+    "public/design/bundle.js",
     "quasar.config.*.temporary.compiled*",
     ".quasar/",
     "src-cordova/",

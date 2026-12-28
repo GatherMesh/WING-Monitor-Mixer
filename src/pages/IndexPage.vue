@@ -1,23 +1,14 @@
 <template>
-  <q-page class="flex flex-center">
-    <div class="column items-center">
-      <img
-        alt="Quasar logo"
-        src="~@/assets/quasar-logo-vertical.svg"
-        style="width: 200px; height: 200px"
-      />
-
-      <q-btn
-        class="q-mt-md"
-        color="primary"
-        to="/second"
-        label="Go to Second Page"
-        no-caps
-      />
-    </div>
-  </q-page>
+  <a href="design/index.html">Open WING Monitor Mix</a>
 </template>
 
 <script setup lang="ts">
-//
+// Keep the standalone mixer and the Quasar entry point on the same UI.
+const invitation = new URLSearchParams(location.hash.slice(1));
+for (const code of new URLSearchParams(location.search).getAll("code"))
+  invitation.append("code", code);
+window.location.replace(
+  "design/index.html" +
+    (invitation.has("code") ? "#" + invitation.toString() : "")
+);
 </script>

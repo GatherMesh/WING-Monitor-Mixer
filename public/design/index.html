@@ -1,0 +1,503 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#111316" />
+    <title>WING Monitor Mix</title>
+    <link rel="icon" href="./mark.svg" />
+    <link rel="stylesheet" href="./mixer.css" />
+  </head>
+  <body>
+    <svg
+      style="position: absolute; width: 0; height: 0; overflow: hidden"
+      aria-hidden="true"
+    >
+      <defs>
+        <symbol id="i-mix" viewBox="0 0 24 24">
+          <path
+            d="M5 3v7m0 4v7M12 3v12m0 4v2M19 3v2m0 4v12M2 10h6v4H2zM9 15h6v4H9zM16 5h6v4h-6z"
+          />
+        </symbol>
+        <symbol id="i-grid" viewBox="0 0 24 24">
+          <rect x="3" y="3" width="7" height="7" rx="1.5" />
+          <rect x="14" y="3" width="7" height="7" rx="1.5" />
+          <rect x="3" y="14" width="7" height="7" rx="1.5" />
+          <rect x="14" y="14" width="7" height="7" rx="1.5" />
+        </symbol>
+        <symbol id="i-headphones" viewBox="0 0 24 24">
+          <path d="M4 14v-3a8 8 0 0 1 16 0v3" />
+          <rect x="3" y="12" width="4" height="8" rx="2" />
+          <rect x="17" y="12" width="4" height="8" rx="2" />
+        </symbol>
+        <symbol id="i-mic" viewBox="0 0 24 24">
+          <rect x="9" y="2" width="6" height="12" rx="3" />
+          <path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8" />
+        </symbol>
+        <symbol id="i-voices" viewBox="0 0 24 24">
+          <rect x="4" y="3" width="5" height="10" rx="2.5" />
+          <path d="M1 10v2a5.5 5.5 0 0 0 11 0v-2M6.5 18v4" />
+          <rect x="15" y="6" width="5" height="10" rx="2.5" />
+          <path d="M12 13v2a5.5 5.5 0 0 0 11 0v-2M17.5 21v1" />
+        </symbol>
+        <symbol id="i-drum" viewBox="0 0 24 24">
+          <ellipse cx="12" cy="11" rx="9" ry="3.5" />
+          <path
+            d="M3 11v7a9 3.5 0 0 0 18 0v-7M6 14l3 7 3-6.5 3 6.5 3-7M3 3l11 6m7-7-9 8"
+          />
+        </symbol>
+        <symbol id="i-bass" viewBox="0 0 24 24">
+          <path d="M4 9a6 6 0 0 1 6-6c4.5 0 6.5 3 6.5 6 0 6-5 10-12 12" />
+          <circle cx="6.5" cy="9" r="2.5" fill="currentColor" />
+          <path d="M20 6v.4M20 12v.4" stroke-width="3" />
+        </symbol>
+        <symbol id="i-guitar" viewBox="0 0 24 24">
+          <path
+            d="m14 9 6-7 2 2-7 6M13 7c-3-1-5 1-4 3 0 1-2 1-3 2-4 0-5 5-2 8s8 2 8-2c1-1 1-3 2-3 2 1 4-1 3-4z"
+          />
+          <circle cx="9" cy="15" r="2" />
+        </symbol>
+        <symbol id="i-keys" viewBox="0 0 24 24">
+          <rect x="2" y="4" width="20" height="16" rx="2" />
+          <path d="M7 12v8m5-16v16m5-8v8M6 4v8h2V4m8 0v8h2V4" />
+        </symbol>
+        <symbol id="i-chevron" viewBox="0 0 24 24">
+          <path d="m6 9 6 6 6-6" />
+        </symbol>
+        <symbol id="i-undo" viewBox="0 0 24 24">
+          <path d="M3 4v6h6M3 10a9 9 0 1 1 1 8" />
+        </symbol>
+        <symbol id="i-unlock" viewBox="0 0 24 24">
+          <rect x="4" y="10" width="16" height="11" rx="2" />
+          <path d="M8 10V6a4 4 0 0 1 8 0M12 14v3" />
+        </symbol>
+        <symbol id="i-lock" viewBox="0 0 24 24">
+          <rect x="5" y="10" width="14" height="11" rx="2" />
+          <path d="M8 10V6a4 4 0 0 1 8 0v4M12 14v3" />
+        </symbol>
+        <symbol id="i-close" viewBox="0 0 24 24">
+          <path d="m6 6 12 12M6 18 18 6" />
+        </symbol>
+        <symbol id="i-check" viewBox="0 0 24 24">
+          <path d="m5 12 4 4L19 6" />
+        </symbol>
+        <symbol id="i-edit" viewBox="0 0 24 24">
+          <path d="m15 4 5 5M3 21l2-7L17 2l5 5L10 19z" />
+        </symbol>
+        <symbol id="i-mute" viewBox="0 0 24 24">
+          <path d="m11 3-6 5H2v8h3l6 5zM16 9l6 6m0-6-6 6" />
+        </symbol>
+        <symbol id="i-settings" viewBox="0 0 24 24">
+          <path
+            d="m9 2-1 4-4-1-2 4 3 3-3 3 2 4 4-1 1 4h6l1-4 4 1 2-4-3-3 3-3-2-4-4 1-1-4z"
+          />
+          <circle cx="12" cy="12" r="4" />
+        </symbol>
+        <symbol id="i-speaker" viewBox="0 0 32 32">
+          <path d="M9 2h14l4 27H5z" />
+          <circle cx="16" cy="10" r="3" />
+          <circle cx="16" cy="21" r="5" />
+          <path d="M5 31h22" />
+        </symbol>
+      </defs>
+    </svg>
+    <div class="app" id="app" hidden>
+      <header class="toolbar">
+        <div class="mix-info">
+          <div class="brand"
+            ><img alt="" src="./mark.svg" /><span>WING Monitor Mix</span></div
+          >
+          <button
+            id="select-bus"
+            title="Select mixbus"
+            aria-haspopup="dialog"
+          ></button>
+        </div>
+        <nav class="tabs" aria-label="Mixer layer">
+          <button class="tab active" data-layer="mca" aria-pressed="true"
+            ><svg><use href="#i-grid" /></svg>Groups</button
+          >
+          <button class="tab" data-layer="mix" aria-pressed="false"
+            ><svg><use href="#i-mix" /></svg>Channels</button
+          >
+        </nav>
+        <div class="toolbar-tools">
+          <button
+            id="connection"
+            aria-label="Session &amp; connection"
+            title="Demo · no console connected"
+            >Demo</button
+          >
+          <button
+            class="tool"
+            id="undo"
+            aria-label="Undo last change"
+            title="Undo last change"
+            disabled
+            ><svg><use href="#i-undo" /></svg
+            ><span class="phone">Undo</span></button
+          >
+          <button
+            class="tool"
+            id="lock"
+            aria-label="Lock faders"
+            aria-pressed="false"
+            title="Lock faders"
+            ><svg><use href="#i-unlock" /></svg
+            ><span class="phone">Lock</span></button
+          >
+          <button
+            class="tool"
+            id="settings"
+            aria-label="Settings"
+            title="Settings"
+            ><svg><use href="#i-settings" /></svg
+            ><span class="phone">Settings</span></button
+          >
+        </div>
+      </header>
+      <div id="bank-navigation" hidden>
+        <nav id="spill-buttons" aria-label="Filter channels" hidden></nav>
+        <div id="paging">
+          <button id="previous" aria-label="Previous faders"
+            ><svg><use href="#i-chevron" /></svg
+            ><span class="phone">Prev</span></button
+          >
+          <div class="page-info">
+            <label id="filter" class="phone" hidden>
+              <strong></strong>
+              <svg><use href="#i-chevron" /></svg>
+              <select id="channel-filter" aria-label="Filter channels"></select>
+            </label>
+            <span id="page-range" aria-live="polite"></span>
+          </div>
+          <button id="next" aria-label="Next faders"
+            ><span class="phone">Next</span><svg><use href="#i-chevron" /></svg
+          ></button>
+        </div>
+      </div>
+      <main class="console" aria-label="WING Monitor Mix">
+        <div class="bank" id="channel-bank" aria-label="Mix controls"></div>
+        <article class="strip master" id="master" aria-label="Master"></article>
+      </main>
+    </div>
+    <dialog id="settings-dialog" aria-labelledby="settings-title"
+      ><header class="dialog-header"
+        ><h1 id="settings-title">Settings</h1
+        ><button class="close" data-close aria-label="Close settings"
+          ><svg><use href="#i-close" /></svg></button></header
+      ><div class="dialog-body"
+        ><div class="drag-settings"
+          ><h2>Drag speed</h2
+          ><label
+            >Volume<select data-speed="volume"
+              ><option value="0.25">0.25×</option
+              ><option value="0.5">0.5×</option
+              ><option value="0.75">0.75×</option
+              ><option value="1">1×</option></select
+            ></label
+          ><label
+            >Pan<select data-speed="pan"
+              ><option value="0.25">0.25×</option
+              ><option value="0.5">0.5×</option
+              ><option value="0.75">0.75×</option
+              ><option value="1">1×</option></select
+            ></label
+          ></div
+        ><div class="settings-grid"
+          ><div
+            ><h2>Show controls</h2
+            ><div class="checks"
+              ><label class="check"
+                >Icons<input
+                  type="checkbox"
+                  data-visibility="icons"
+                  checked /></label
+              ><label class="check"
+                >Mute<input
+                  type="checkbox"
+                  data-visibility="mute"
+                  checked /></label
+              ><label class="check"
+                >Pan<input
+                  type="checkbox"
+                  data-visibility="pan"
+                  checked /></label
+              ><label class="check"
+                >Meters<input
+                  type="checkbox"
+                  data-visibility="meters"
+                  checked /></label></div></div
+          ><div
+            ><label class="setting"
+              ><span>Faders per bank<output id="count-value">8</output></span
+              ><input
+                id="fader-count"
+                aria-label="Faders per bank"
+                type="range"
+                min="4"
+                max="12"
+                value="8" /></label
+            ><label class="setting"
+              ><span>Meter opacity<output id="opacity-value">1.00</output></span
+              ><input
+                id="meter-opacity"
+                aria-label="Meter opacity"
+                type="range"
+                min="0"
+                max="1"
+                step="0.05"
+                value="1.00" /></label
+            ><button class="phone" id="demo-settings"
+              >Session &amp; connection</button
+            ><button class="outline-button" id="info">Mixer help</button></div
+          ></div
+        ><div class="settings-actions"
+          ><button class="outline-button" id="preset">Mix preset</button
+          ><button class="outline-button" id="share">Share mix notes</button
+          ><button class="outline-button" id="reset-mix">Reset mix</button></div
+        ><div class="settings-actions" id="app-updates" hidden
+          ><span id="update-status" role="status"></span
+          ><button id="check-update" aria-describedby="update-note"
+            >Check &amp; apply updates</button
+          ><p class="small-note" id="update-note"
+            >Installing an update restarts the mixer and discards unsaved
+            edits.</p
+          ></div
+        ></div
+      ></dialog
+    >
+    <dialog id="bus-dialog" aria-labelledby="bus-title"
+      ><header class="dialog-header"
+        ><h1 id="bus-title">Select mixbus</h1
+        ><button class="close" data-close aria-label="Close mixbus selection"
+          ><svg><use href="#i-close" /></svg></button></header
+      ><div class="dialog-body"
+        ><div class="bus-grid" id="bus-options"></div></div
+    ></dialog>
+    <dialog id="eq-dialog" aria-labelledby="eq-title">
+      <header class="dialog-header">
+        <h1 id="eq-title">Master EQ</h1>
+        <button class="close" data-close aria-label="Close without applying">
+          <svg><use href="#i-close" /></svg>
+        </button>
+      </header>
+      <div class="dialog-body">
+        <div class="eq-summary">
+          <strong id="eq-mix"></strong>
+          <button id="eq-on" role="switch" aria-label="Master EQ"></button>
+        </div>
+        <svg
+          id="eq-curve"
+          viewBox="0 0 420 226"
+          role="img"
+          aria-label="Six-band EQ preview. Drag a numbered point or use the band controls below."
+        >
+          <path
+            class="eq-grid"
+            d="M36 18H400M36 63H400M36 153H400M36 198H400M36 18V198M121 18V198M242 18V198M364 18V198M400 18V198"
+          />
+          <path stroke="#777e8c" stroke-width="1" d="M36 108H400" />
+          <g fill="#afb6c3" stroke="none" font-size="12">
+            <text x="3" y="22">+15</text>
+            <text x="14" y="112">0</text>
+            <text x="3" y="202">−15</text>
+            <text x="29" y="222">20 Hz</text>
+            <text x="109" y="222">100</text>
+            <text x="235" y="222">1k</text>
+            <text x="353" y="222">10k</text>
+            <text x="390" y="222">20k</text>
+          </g>
+          <path
+            id="eq-fill"
+            fill="currentColor"
+            fill-opacity=".13"
+            stroke="none"
+          />
+          <path id="eq-line" stroke-width="2.5" stroke-linejoin="round" />
+          <g id="eq-points"></g>
+        </svg>
+        <div id="eq-bands" role="group" aria-label="Select EQ band"></div>
+        <label class="eq-row"
+          >Gain<input
+            type="range"
+            id="eq-gain"
+            min="-15"
+            max="15"
+            step="0.1" /><output for="eq-gain"></output
+        ></label>
+        <label class="eq-row"
+          >Frequency<input
+            type="range"
+            id="eq-frequency"
+            min="0"
+            max="960" /><output for="eq-frequency"></output
+        ></label>
+        <label class="eq-row"
+          >Q<input type="range" id="eq-q" min="0" max="180" /><output
+            for="eq-q"
+          ></output
+        ></label>
+        <p class="small-note" id="eq-note"></p>
+        <div class="dialog-actions">
+          <button id="eq-flat">Zero gain</button>
+          <button data-close>Cancel</button>
+          <button id="eq-apply" class="primary">Apply</button>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="pan-dialog" class="pan-modal" aria-labelledby="pan-title"
+      ><header class="dialog-header"
+        ><button class="pan-prev" id="pan-prev" aria-label="Previous control"
+          >‹</button
+        ><h1 id="pan-title">Pan</h1
+        ><button class="pan-next" id="pan-next" aria-label="Next control"
+          >›</button
+        ></header
+      ><div class="dialog-body"
+        ><div class="large-pan"
+          ><div class="pan-shape" id="large-pan-shape"></div
+          ><input
+            id="pan-range"
+            type="range"
+            min="-100"
+            max="100"
+            value="0"
+            aria-label="Pan" /></div
+        ><p class="pan-readout" id="pan-readout">CENTRE</p
+        ><div class="pan-tools"
+          ><button id="pan-centre">CENTRE</button
+          ><button data-close>DONE</button></div
+        ></div
+      ></dialog
+    >
+    <dialog id="join-dialog" aria-labelledby="join-title">
+      <form id="join-form" class="join-card">
+        <img src="./mark.svg" width="52" alt="" />
+        <h1 id="join-title" tabindex="-1" autofocus>WING Monitor Mix</h1>
+        <p>Enter your band or personal code.</p>
+        <label for="join-code">Band or mix code</label>
+        <input
+          class="text-field"
+          id="join-code"
+          placeholder="AAA-AAA"
+          maxlength="20"
+          required
+          autocomplete="off"
+          autocapitalize="characters"
+          spellcheck="false"
+        />
+        <p class="error" role="alert" id="join-error" hidden></p>
+        <button class="primary" id="join-submit">Join mix</button>
+        <button type="button" id="practice">Try practice mix</button>
+        <a id="manage-shows" href="/admin/" hidden>Create or manage shows</a>
+        <a
+          class="privacy-link"
+          target="_blank"
+          rel="noopener noreferrer"
+          href="https://gathermesh-mixer-au.web.app/privacy"
+          >Privacy policy</a
+        >
+        <button type="button" id="join-cancel" hidden>Cancel</button>
+      </form>
+      <div id="band-picker" class="join-card" hidden>
+        <h1 tabindex="-1" id="band-title">Choose your mix</h1>
+        <p>Tap your name to open your monitor mix.</p>
+        <div id="band-choices"></div>
+        <button id="other-code">Use a different code</button>
+        <button id="band-back">Cancel</button>
+      </div></dialog
+    >
+    <dialog id="preset-dialog" aria-labelledby="preset-title">
+      <header class="dialog-header"
+        ><h1 id="preset-title">Mix preset</h1
+        ><button class="close" data-close aria-label="Close preset"
+          ><svg><use href="#i-close" /></svg></button
+      ></header>
+      <div class="dialog-body"
+        ><p id="preset-note"></p>
+        <div class="dialog-actions"
+          ><button id="load-preset">Load preset</button
+          ><button id="save-preset" class="primary">Save preset</button></div
+        >
+        <p id="preset-status" role="status"></p
+      ></div>
+    </dialog>
+    <dialog id="info-dialog" aria-labelledby="info-title"
+      ><header class="dialog-header"
+        ><h1 id="info-title">WING Monitor Mix</h1
+        ><button class="close" data-close aria-label="Close information"
+          ><svg><use href="#i-close" /></svg></button></header
+      ><div class="dialog-body"
+        ><p
+          ><b>Groups</b> adjusts related channels together (MCA).<br />
+          <b>Channels</b> shows individual sends. Choose a group to filter
+          them.<br />
+          <b>Volume</b> returns to 0 dB when you double-tap a fader.<br />
+          <b>Pan</b> by dragging the L–R bar or tap it to open a larger slider.
+          Double-tap the slider to centre it.<br />
+          <b>Mixbus</b> changes when you select a name in the top bar.<br />
+          <b>Lock</b> prevents accidental adjustments.</p
+        >
+        <p class="small-note"
+          >Save a preset to keep your mix. Use the mobile app for direct control
+          or connect through a configured cloud bridge.</p
+        >
+      </div></dialog
+    >
+    <dialog id="connection-dialog" aria-labelledby="connection-title"
+      ><header class="dialog-header"
+        ><h1 id="connection-title">Connection</h1
+        ><button class="close" data-close aria-label="Close connection"
+          ><svg><use href="#i-close" /></svg></button></header
+      ><div class="dialog-body"
+        ><p id="connection-summary"></p>
+        <div id="network" hidden>
+          <dl
+            ><dt>Wi-Fi</dt><dd id="network-ssid"></dd>
+            <dt id="password-label">Password</dt
+            ><dd id="password-row"
+              ><button id="reveal">Show</button
+              ><button id="copy-password">Copy</button
+              ><span id="network-password"></span
+            ></dd>
+            <dt>Mixer IP</dt><dd id="network-ip"></dd
+          ></dl>
+          <p class="small-note" id="instructions"></p>
+          <button id="connect" class="primary">Connect to mixer</button>
+          <div id="cloud-options" hidden>
+            <strong>Cloud control</strong>
+            <p id="cloud-note" role="status" class="small-note"></p>
+            <button id="cloud-connect">Connect via cloud</button>
+            <button id="cloud-refresh" hidden>Refresh from desk</button>
+          </div>
+        </div>
+        <div class="dialog-actions"
+          ><button id="join-session">Change mix</button
+          ><button id="leave">Leave session</button></div
+        >
+      </div></dialog
+    >
+    <dialog id="reset-dialog" aria-labelledby="reset-title"
+      ><header class="dialog-header"
+        ><h1 id="reset-title">Reset this mix?</h1
+        ><button class="close" data-close aria-label="Cancel reset"
+          ><svg><use href="#i-close" /></svg></button></header
+      ><div class="dialog-body"
+        ><p
+          >Restore this mix’s starting levels, pan and mutes. Other mixes stay
+          as they are.</p
+        ><div class="dialog-actions"
+          ><button class="outline-button" data-close>Cancel</button
+          ><button class="outline-button" id="confirm-reset"
+            >Reset mix</button
+          ></div
+        ></div
+      ></dialog
+    >
+    <div class="toast" id="toast" role="status" hidden></div
+    ><script type="module" src="./bundle.js"></script> </body
+></html>

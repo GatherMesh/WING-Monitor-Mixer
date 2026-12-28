@@ -18,9 +18,12 @@ import routes from "./routes";
  */
 
 export default defineRouter((/* { store, ssrContext } */) => {
+  // On invitation URLs the fragment carries a mix code, not a route.
+  const invitation =
+    !import.meta.env.QUASAR_SERVER && location.pathname === "/join";
   const createHistory = import.meta.env.QUASAR_SERVER
     ? createMemoryHistory
-    : import.meta.env.QUASAR_VUE_ROUTER_MODE === "history"
+    : invitation || import.meta.env.QUASAR_VUE_ROUTER_MODE === "history"
       ? createWebHistory
       : createWebHashHistory;
 

@@ -1,0 +1,74 @@
+{
+  "rules": {
+    "rooms": {
+      "$room": {
+        ".write": "auth != null && $room.matches(/^[a-f0-9]{64}$/) && ((!newData.exists() && data.child('owner').val() === auth.uid) || (!data.exists() && newData.child('owner').val() === auth.uid && newData.child('epoch').isString() && newData.child('epoch').val().length <= 64 && !newData.hasChild('requests') && !newData.hasChild('replies') && (root.child('bridges').child(auth.uid).val() === true || (newData.child('proof').isString() && newData.child('proof').val() === root.child('published/rooms').child($room).val()))))",
+        "epoch": {
+          ".read": "auth != null"
+        },
+        "requests": {
+          ".read": "auth != null && (root.child('bridges').child(auth.uid).val() === true || (data.parent().child('proof').isString() && data.parent().child('proof').val() === root.child('published/rooms').child($room).val())) && data.parent().child('owner').val() === auth.uid",
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider === 'anonymous' && (!newData.exists() || (data.parent().parent().child('epoch').exists() && newData.child('epoch').val() === data.parent().parent().child('epoch').val()))",
+            ".validate": "newData.hasChildren(['at','epoch','payload'])",
+            "at": {
+              ".validate": "newData.isNumber() && newData.val() > now - 3000 && newData.val() < now + 1000"
+            },
+            "epoch": {
+              ".validate": "newData.isString()"
+            },
+            "payload": {
+              ".validate": "newData.isString() && newData.val().length <= 8192"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "replies": {
+          "$uid": {
+            ".read": "auth != null && auth.uid === $uid",
+            ".write": "auth != null && ((auth.uid === $uid && !newData.exists()) || ((root.child('bridges').child(auth.uid).val() === true || (data.parent().parent().child('proof').isString() && data.parent().parent().child('proof').val() === root.child('published/rooms').child($room).val())) && data.parent().parent().child('owner').val() === auth.uid && data.parent().parent().child('requests').child($uid).exists()))",
+            ".validate": "newData.isString() && newData.val().length <= 8192"
+          }
+        },
+        "$other": {
+          ".validate": "$other === 'owner' || $other === 'proof'"
+        }
+      }
+    },
+    "published": {
+      ".write": "auth != null && auth.token.firebase.sign_in_provider === 'google.com' && auth.token.email_verified === true && root.child('publishers').child(auth.uid).val() === true && data.child('version').isNumber() && !newData.hasChild('version') && newData.child('shows/stage/version').val() >= data.child('version').val() && !data.child('shows').exists()",
+      "version": {
+        ".read": "auth != null && auth.token.firebase.sign_in_provider === 'google.com' && auth.token.email_verified === true && root.child('publishers').child(auth.uid).val() === true",
+        ".write": "auth != null && auth.token.firebase.sign_in_provider === 'google.com' && auth.token.email_verified === true && root.child('publishers').child(auth.uid).val() === true && data.isNumber() && !newData.exists() && newData.parent().child('shows/stage/version').val() === data.val()"
+      },
+      "bands": {
+        "$id": {
+          ".read": "auth != null && $id.matches(/^[a-f0-9]{64}$/)",
+          ".write": "auth != null && auth.token.firebase.sign_in_provider === 'google.com' && auth.token.email_verified === true && $id.matches(/^[a-f0-9]{64}$/) && (root.child('published/owners').child($id).exists() ? root.child('published/owners').child($id).child('uid').val() === auth.uid : (root.child('publishers').child(auth.uid).val() === true || (!data.exists() && newData.parent().parent().child('owners').child($id).child('uid').val() === auth.uid)))",
+          ".validate": "newData.isString() && newData.val().length <= 100000"
+        }
+      },
+      "shows": {
+        "$id": {
+          ".read": "auth != null && auth.token.firebase.sign_in_provider === 'google.com' && auth.token.email_verified === true && ($id === 'stage' ? root.child('publishers').child(auth.uid).val() === true : ($id.matches(/^[a-zA-Z0-9]{20}$/) && (!data.exists() || data.child('owner').val() === auth.uid)))",
+          ".write": "auth != null && auth.token.firebase.sign_in_provider === 'google.com' && auth.token.email_verified === true && newData.exists() && ($id === 'stage' ? root.child('publishers').child(auth.uid).val() === true : ($id.matches(/^[a-zA-Z0-9]{20}$/) && newData.child('owner').val() === auth.uid && (!data.exists() || data.child('owner').val() === auth.uid)))",
+          ".validate": "newData.child('version').isNumber() && newData.child('band').isString() && newData.child('version').val() > newData.child('previous').val() && ((!data.exists() && newData.child('previous').val() === 0) || newData.child('previous').val() === data.child('version').val())"
+        }
+      },
+      "owners": {
+        "$id": {
+          ".write": "auth != null && auth.token.firebase.sign_in_provider === 'google.com' && auth.token.email_verified === true && $id.matches(/^[a-f0-9]{64}$/) && ((!data.exists() && !root.child('published/bands').child($id).exists() && !root.child('published/rooms').child($id).exists()) || (data.child('uid').val() === auth.uid && (!newData.exists() || data.child('show').val() === newData.child('show').val()))) && (!newData.exists() || (newData.child('uid').val() === auth.uid && newData.child('show').isString()))",
+          ".validate": "newData.child('show').val().matches(/^[a-zA-Z0-9]{20}$/) && newData.parent().parent().child('shows').child(newData.child('show').val()).child('owner').val() === auth.uid"
+        }
+      },
+      "rooms": {
+        "$id": {
+          ".write": "auth != null && auth.token.firebase.sign_in_provider === 'google.com' && auth.token.email_verified === true && $id.matches(/^[a-f0-9]{64}$/) && (root.child('published/owners').child($id).exists() ? root.child('published/owners').child($id).child('uid').val() === auth.uid : (root.child('publishers').child(auth.uid).val() === true || (!data.exists() && newData.parent().parent().child('owners').child($id).child('uid').val() === auth.uid)))",
+          ".validate": "newData.isString() && newData.val().length <= 64"
+        }
+      }
+    }
+  }
+}

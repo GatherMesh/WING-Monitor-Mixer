@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en"
+  ><head>
+    <meta charset="utf-8" /><meta
+      name="viewport"
+      content="width=device-width, initial-scale=1"
+    />
+    <title>WING Monitor Mix · Shows</title
+    ><link rel="icon" href="/mark.svg" /><link
+      rel="stylesheet"
+      href="/admin/admin.css"
+    />
+  </head>
+  <body>
+    <header
+      ><div
+        ><img src="/mark.svg" alt="" /><strong>WING Monitor Mix</strong>
+        <span>Manage shows</span
+        ><button id="logout" hidden>Sign out</button></div
+      ></header
+    >
+    <main>
+      <section id="gate"
+        ><img src="/mark.svg" alt="" /><h1>Manage shows</h1
+        ><p id="message" role="status">Checking your account…</p
+        ><button id="login" class="primary" hidden>Sign in with Google</button
+        ><a href="/">Open musician mixer ↗</a></section
+      >
+      <section id="editor" hidden>
+        <div class="summary"
+          ><div><h1>Monitor mixes</h1><p id="stats"></p></div
+          ><button class="primary" id="copy-message"
+            >Copy band message</button
+          ></div
+        >
+        <div class="shows">
+          <label for="show">Show</label>
+          <select id="show"></select>
+          <button id="rename-show">Rename</button>
+          <button id="duplicate-show">Duplicate</button>
+          <button id="new-show">＋ New show</button>
+        </div>
+        <dialog id="show-dialog" aria-labelledby="show-title">
+          <form id="show-form">
+            <h2 id="show-title"></h2>
+            <label for="show-name">Show name</label>
+            <input
+              id="show-name"
+              required
+              maxlength="64"
+              autocomplete="off"
+              autofocus
+            />
+            <p id="show-note"></p>
+            <div class="inline">
+              <button type="button" id="show-cancel">Cancel</button>
+              <button class="primary">Apply</button>
+            </div>
+          </form>
+        </dialog>
+        <nav aria-label="Setup"
+          ><button data-tab="mixes">Mixes</button
+          ><button data-tab="channels">Channels</button
+          ><button data-tab="groups">Groups</button
+          ><button data-tab="network">Network</button></nav
+        >
+        <section id="band" class="box">
+          <h2>Whole band</h2
+          ><p
+            >Anyone with this link or code can choose any enabled mix and see
+            shared Wi-Fi details.</p
+          >
+          <div class="inline"
+            ><button id="band-code" class="code" title="Copy band code"></button
+            ><button id="copy-link">Copy band link</button
+            ><button id="new-band">New code</button></div
+          >
+        </section>
+        <p id="hint"></p>
+        <div id="filters" hidden
+          ><button data-source="all">All</button
+          ><button data-source="ch">Inputs</button
+          ><button data-source="aux">Aux</button
+          ><button data-source="bus">Buses</button></div
+        >
+        <div id="content"></div>
+        <footer
+          ><div
+            ><span id="status" role="status"></span
+            ><button id="discard">Reload</button
+            ><button id="publish" class="primary">Publish changes</button></div
+          ></footer
+        >
+      </section> </main
+    ><script src="/admin/admin.js" type="module"></script></body
+></html>

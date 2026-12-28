@@ -1,0 +1,23 @@
+{
+  "appId": "com.gathermesh.monitormixer",
+  "appName": "WING Monitor Mix",
+  "webDir": "dist/musician",
+  "backgroundColor": "#0c0d10",
+  "ios": {
+    "contentInset": "never",
+    "preferredContentMode": "mobile"
+  },
+  "android": {
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "CapacitorUpdater": {
+      "autoUpdate": "atBackground",
+      "version": "1.0.0",
+      "publicKey": "-----BEGIN RSA PUBLIC KEY-----\nMIIBCgKCAQEArGuXrLs6vC6PmzzV5nWuoi5ll96trbf4AMtOx50B04EI+3MSOtxY\nKhi4t+PY3kNZ61dsZY4h8m//43CS4AWw54m7vydQ3/2Z8LftUqdd7LnTYRUJSiQB\nQP0NzgOaU7Y2fpC1+Bf72wCxIRfKsaupUF0ceUbYPG0s8A8l+zGV8G0kSPmQQ5Mo\n/2WPq5XMnEkbA44tf1luTJFZv82qFZKprAHMzPC6nvbd9hNA8dNoGhOCRU5UduoA\nFy+PcwG/azLC25A66tjKZsuidKVivziyimQYcrCmy/nx78rFNMWYhYQC+Dqbc1VR\nq/w44bT4x4ewjkLzxG+hEDSQO8p+LnKFIQIDAQAB\n-----END RSA PUBLIC KEY-----\n"
+    },
+    "SystemBars": {
+      "style": "DARK"
+    }
+  }
+}
