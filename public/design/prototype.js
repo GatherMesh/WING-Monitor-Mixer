@@ -1292,7 +1292,7 @@ function followLink(url) {
     history.replaceState(
       null,
       "",
-      location.pathname === "/join" ? "/" : location.pathname
+      location.pathname === "/join" ? "/mixer/" : location.pathname
     );
   if (!code) return toast("Invalid invitation. Ask for a new link.");
   if (
@@ -1315,7 +1315,8 @@ if (native) {
     toast("Could not open the invitation. Enter your code to join.");
   });
 } else {
-  followLink(location.href);
+  if (location.hash === "#demo" && !location.search) applyLayout(null);
+  else followLink(location.href);
   window.addEventListener("hashchange", () => followLink(location.href));
 }
 

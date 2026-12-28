@@ -39,3 +39,7 @@ yarn-error.log*
 public/design/bundle.js
 /bridge/rust/target/
 /bridge/WING Bridge.app/
+*.p12
+*.pfx
+/WING-Bridge-*.zip
+/gha-creds-*.json

@@ -1,0 +1,168 @@
+<section class="stage">
+  <div class="wrap hero">
+    <div class="intro">
+      <p class="eyebrow">Personal monitor mixing</p>
+      <h1>Your mix.<br /><em>Your way.</em></h1>
+      <p class="lead"
+        >Take control of your in-ear mix from the stage. Built for musicians
+        using the <strong>Behringer WING</strong>.</p
+      >
+      <div class="actions">
+        <a class="button primary" href="#downloads">{{download}} Download</a>
+        <a class="button" href="/mixer/#demo">{{play}} Try demo</a>
+      </div>
+    </div>
+    <div class="showcase" aria-label="Mixer screenshots" role="group">
+      <div class="phone">
+        <img
+          width="1768"
+          height="828"
+          fetchpriority="high"
+          id="screen"
+          src="/assets/mixer.webp"
+          alt="WING Monitor Mix group faders for vocals, drums, bass, guitars and keys"
+        />
+      </div>
+      <div class="controls" hidden>
+        <button
+          aria-label="Show group faders"
+          aria-pressed="true"
+          data-screen="mixer"
+        ></button>
+        <button
+          aria-label="Show individual channel faders"
+          aria-pressed="false"
+          data-screen="channels"
+        ></button>
+        <button
+          aria-label="Show six-band master EQ"
+          aria-pressed="false"
+          data-screen="eq"
+        ></button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="features" aria-label="Mixer features">
+  <div class="wrap features">
+    <article
+      >{{faders}}<div
+        ><h2>Personal control</h2
+        ><p>Adjust levels, pan and mute for your own monitor bus.</p></div
+      ></article
+    >
+    <article
+      >{{layers}}<div
+        ><h2>Smart groups</h2
+        ><p>Move all the vocals together or fine-tune a single mic.</p></div
+      ></article
+    >
+    <article
+      >{{curve}}<div
+        ><h2>6-band EQ</h2
+        ><p>Shape your sound with a drag on the master EQ.</p></div
+      ></article
+    >
+    <article
+      >{{wifi}}<div
+        ><h2>Wireless mixing</h2
+        ><p>Connect over mixer Wi-Fi or remotely with WING Bridge.</p></div
+      ></article
+    >
+  </div>
+</section>
+
+<section class="wrap block" id="how-it-works">
+  <p class="eyebrow">How it works</p>
+  <h2>From soundcheck to showtime.</h2>
+  <ol class="steps">
+    <li
+      ><h3>Set up the show</h3
+      ><p
+        >The engineer names channels, groups instruments and assigns a WING bus
+        to each musician in the <a href="/admin/">show portal</a>.</p
+      ></li
+    >
+    <li
+      ><h3>Send a personal link</h3
+      ><p
+        >Open your link or <a href="/mixer/">enter your code</a> to see your
+        mix. No musician account required. Keep the link private.</p
+      ></li
+    >
+    <li
+      ><h3>Dial in your mix</h3
+      ><p
+        >Join the console Wi-Fi in the mobile app, or connect via cloud with a
+        bridge. Start at low volume and bring up what you need.</p
+      ></li
+    >
+  </ol>
+</section>
+
+<section id="downloads">
+  <div class="wrap block">
+    <p class="eyebrow">Downloads</p>
+    <h2>Choose your device.</h2>
+    <div class="devices">
+      <div
+        ><h3>Monitor Mix</h3
+        ><p
+          >Mix directly on your phone or tablet. Try the demo in your browser
+          without a console.</p
+        >
+        {{mobile}}
+      </div>
+      <div
+        ><h3>WING Bridge</h3
+        ><p
+          >Run one bridge on the console network to let musicians control their
+          mixes over the internet.</p
+        >
+        {{desktop}}
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="wrap block faq">
+  <div
+    ><p class="eyebrow">Support</p><h2>Common questions.</h2
+    ><a href="/support">Visit support {{arrow}}</a></div
+  >
+  <div>
+    <details
+      ><summary>Do I need a computer on stage?</summary
+      ><p
+        >Mobile apps can control the WING directly over its Wi-Fi network. For
+        live control from a browser, run WING Bridge on a computer with internet
+        access on the console network. Only one computer is needed for the
+        band.</p
+      ></details
+    >
+    <details
+      ><summary>Can I try it without a WING?</summary
+      ><p
+        >Yes. <a href="/mixer/#demo">Open the practice mixer</a> to try faders,
+        groups, pan and EQ with simulated meters. Practice changes stay on your
+        device.</p
+      ></details
+    >
+    <details
+      ><summary>Will this change the front-of-house mix?</summary
+      ><p
+        >The app controls sends and master settings on your assigned monitor
+        bus. Everyone listening to that bus hears the changes. Check your bus
+        assignment with the engineer before you connect.</p
+      ></details
+    >
+    <details
+      ><summary>Does my phone play the monitor audio?</summary
+      ><p
+        >No. Your phone controls the console. You still listen through your
+        existing in-ear system or stage monitor connected to the WING.</p
+      ></details
+    >
+  </div>
+</section>

@@ -19,7 +19,10 @@ export function invitationCode(url, webOrigin) {
     return null;
   if (
     link.pathname !== "/join" &&
-    !(webOrigin && ["/", "/design/index.html"].includes(link.pathname))
+    !(
+      webOrigin &&
+      ["/", "/design/index.html", "/mixer", "/mixer/"].includes(link.pathname)
+    )
   )
     return null;
 

@@ -35,7 +35,7 @@ await test("normalize codes, including query links and the standalone web entry"
   const web = "http://localhost:4173";
   assert.equal(invitationCode(origin + "/join?code=abc%20234"), "ABC234");
   assert.equal(invitationCode(origin + "/join#code=abc234"), "ABC234");
-  for (const path of ["/join", "/", "/design/index.html"])
+  for (const path of ["/join", "/", "/design/index.html", "/mixer/", "/mixer"])
     assert.equal(invitationCode(web + path + "#code=abc-234", web), "ABC234");
 });
 

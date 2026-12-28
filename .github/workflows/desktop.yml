@@ -1,0 +1,168 @@
+name: Website and desktop releases
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mixer-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: version
+        if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
+        env:
+          BASE: ${{ github.event.before }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]] ||
+             ! git diff --quiet "$BASE" "$GITHUB_SHA" -- bridge public/design/firebase-public.json ios/App/App/Assets.xcassets/AppIcon.appiconset .github/workflows/desktop.yml; then
+            echo "version=1.0.$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22
+          cache: yarn
+      - run: yarn install --frozen-lockfile
+      - run: npm run lint:check
+      - run: npm run typecheck
+      - run: npm run build:mixer
+        env:
+          IOS_APP_URL: ${{ vars.IOS_APP_URL }}
+          ANDROID_APP_URL: ${{ vars.ANDROID_APP_URL }}
+      - run: npm test
+      - name: Exercise bridge against simulated WING and local Firebase
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          npm install --global firebase-tools@15.15.0
+          npm run test:bridge
+
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
+        with:
+          name: website
+          path: dist/hosting/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 2
+
+  hosting:
+    needs: check
+    if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: website
+          path: dist/hosting
+      - run: npm install --global firebase-tools@15.15.0
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
+        with:
+          project_id: gathermesh-mixer-au
+          workload_identity_provider: projects/936622775130/locations/global/workloadIdentityPools/mixer-releases/providers/github
+          service_account: mixer-site-deploy@gathermesh-mixer-au.iam.gserviceaccount.com
+      - run: |
+          test -s dist/hosting/.well-known/apple-app-site-association
+          firebase deploy --only hosting --project gathermesh-mixer-au --non-interactive
+
+  desktop:
+    needs: check
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    environment: ${{ matrix.os == 'macos-15' && needs.check.outputs.version != '' && 'desktop-signing' || 'desktop-build' }}
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Build bridge
+        if: runner.os != 'macOS'
+        run: cargo build --locked --release --manifest-path bridge/rust/Cargo.toml
+      - name: Package Windows x64
+        if: runner.os == 'Windows'
+        run: |
+          Compress-Archive -Path bridge/rust/target/release/wing-bridge.exe, bridge/README.md -DestinationPath WING-Bridge-Windows-x64.zip
+      - name: Package Linux x64
+        if: runner.os == 'Linux'
+        run: |
+          tar -czf WING-Bridge-Linux-x64.tar.gz -C bridge README.md -C rust/target/release wing-bridge
+      - name: Test pairing and build universal macOS app
+        if: runner.os == 'macOS'
+        env:
+          BRIDGE_VERSION: ${{ needs.check.outputs.version }}
+          UNIVERSAL: "1"
+        run: |
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          bridge/macos/test.sh
+          bridge/macos/build.sh
+      - name: Sign, notarize and verify Gatekeeper
+        if: runner.os == 'macOS' && needs.check.outputs.version != ''
+        env:
+          MAC_CERTIFICATE_BASE64: ${{ secrets.MAC_CERTIFICATE_BASE64 }}
+          MAC_CERTIFICATE_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
+          NOTARY_KEY_BASE64: ${{ secrets.NOTARY_KEY_BASE64 }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+        run: bridge/macos/sign-ci.sh
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: needs.check.outputs.version != ''
+        with:
+          name: bridge-${{ runner.os }}
+          path: WING-Bridge-*
+          if-no-files-found: error
+          retention-days: 5
+
+  release:
+    needs: [check, desktop]
+    if: needs.check.outputs.version != ''
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    concurrency: desktop-publish
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          pattern: bridge-*
+          merge-multiple: true
+      - name: Verify archives and publish complete release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          unzip -t WING-Bridge-Windows-x64.zip wing-bridge.exe
+          unzip -t WING-Bridge-macOS-universal.zip 'WING Bridge.app/Contents/MacOS/*'
+          tar -tzf WING-Bridge-Linux-x64.tar.gz wing-bridge
+          sha256sum WING-Bridge-* > SHA256SUMS
+          gh release create "desktop-v$VERSION" --target "$GITHUB_SHA" --draft --generate-notes \
+            --title "WING Bridge $VERSION" WING-Bridge-* SHA256SUMS
+          gh release edit "desktop-v$VERSION" --draft=false --latest

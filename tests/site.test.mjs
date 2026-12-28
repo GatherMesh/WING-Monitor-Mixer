@@ -1,0 +1,49 @@
+import assert from "node:assert/strict";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import { buildSite } from "../site/build.mjs";
+import hostingConfig from "../firebase.json" with { type: "json" };
+
+await test("public pages, download targets and crawler boundaries", async t => {
+  const dir = await mkdtemp(join(tmpdir(), "wing-site-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  await buildSite(dir);
+  const read = path => readFile(dir + path, "utf8");
+  const home = await read("/index.html");
+  const sitemap = await read("/sitemap.xml");
+  assert.match(home, /href="\/mixer\/#demo"/);
+  assert.doesNotMatch(home, /noindex|{{/);
+  assert.doesNotMatch(sitemap, /\/(admin|mixer|join)/);
+  assert.match(await read("/robots.txt"), /Sitemap: https:.*sitemap.xml/);
+  const { headers, rewrites } = hostingConfig.hosting;
+  assert.ok(
+    !headers.some(
+      rule =>
+        rule.source === "**" && rule.headers.some(h => h.key === "X-Robots-Tag")
+    )
+  );
+  assert.equal(
+    rewrites.find(r => r.source === "/join").destination,
+    "/mixer/index.html"
+  );
+  const workflow = await readFile(".github/workflows/desktop.yml", "utf8");
+  for (const os of ["ios", "android", "macos", "windows", "linux"]) {
+    const path = "/download/" + os + "/";
+    assert.ok(home.includes('href="' + path + '"'));
+    assert.ok(sitemap.includes(path + "</loc>"));
+    const html = await read(path + "index.html");
+    const metadata = JSON.parse(
+      html.match(/<script type="application\/ld\+json">(.*?)<\/script>/)[1]
+    );
+    assert.ok(html.includes('rel="canonical" href="' + metadata.url + '"'));
+    assert.ok(metadata.url.endsWith(path));
+    if (["ios", "android"].includes(os)) continue;
+    const root =
+      "https://github.com/GatherMesh/WING-Monitor-Mixer/releases/latest/download/";
+    assert.ok(metadata.downloadUrl.startsWith(root));
+    assert.ok(html.includes('href="' + metadata.downloadUrl + '"'));
+    assert.ok(workflow.includes(metadata.downloadUrl.slice(root.length)));
+  }
+});
