@@ -137,7 +137,7 @@ function bounded(value, min, max) {
 }
 
 // Available travel in dB. A group stops at the first member's limit.
-export function groupTravel(state, group) {
+function groupTravel(state, group) {
   const { level } = state.groups[group.id];
   const levels = group.members.map(id => state.sends[id].level);
   return {
@@ -146,20 +146,11 @@ export function groupTravel(state, group) {
   };
 }
 
-// Share the opposite move from the original levels, in the desk's 0.1 dB
-// increments. Allocate the shortest travel first so any surplus is shared.
+// Apply the full inverse move from each starting level. The individual
+// setters enforce channel and group limits independently.
 export function balancePeers(peers, delta) {
-  const direction = delta > 0 ? "down" : "up";
-  const sorted = peers.slice().sort((a, b) => a[direction] - b[direction]);
-  let remaining = Math.round(Math.abs(delta) * 10);
-  for (const [index, peer] of sorted.entries()) {
-    const share = Math.min(
-      Math.round(peer[direction] * 10),
-      Math.floor(remaining / (sorted.length - index))
-    );
-    remaining -= share;
-    peer.set((Math.round(peer.level * 10) - Math.sign(delta) * share) / 10);
-  }
+  for (const peer of peers)
+    peer.set(Math.round((peer.level - delta) * 10) / 10);
 }
 
 export class DemoMixerAdapter {

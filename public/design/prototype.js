@@ -3,8 +3,7 @@ import {
   balancePeers,
   DemoMixerAdapter,
   channels as sampleChannels,
-  defaultGroups,
-  groupTravel
+  defaultGroups
 } from "./mixer-adapter.js";
 
 const motion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -288,11 +287,7 @@ function bindFader(input, item, faders) {
       if (peer.item === item) continue;
       const { level, muted } = readControl(peer.item, state);
       if (muted || level <= -90) continue;
-      const travel =
-        peer.item.kind === "group"
-          ? groupTravel(state, peer.item.group)
-          : { down: level + 90, up: 10 - level };
-      peers.push({ ...travel, level, set: peer.set });
+      peers.push({ level, set: peer.set });
     }
     bank.classList.add("balancing");
     if (native) Haptics.selectionChanged().catch(() => {});
