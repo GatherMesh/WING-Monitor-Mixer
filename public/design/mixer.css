@@ -357,6 +357,7 @@ svg {
   flex: 1;
   position: relative;
   touch-action: pan-x;
+  -webkit-touch-callout: none;
   cursor: ns-resize;
   min-height: 0;
 }
@@ -492,6 +493,25 @@ svg {
   height: 4px;
   background: #17191c;
   box-shadow: 0 1px #fff8;
+}
+.balancing .cap {
+  background: linear-gradient(
+    #ffb5ad,
+    #d33535 6%,
+    #a61c21 9%,
+    #f5393f 30%,
+    #ff6964 47%,
+    #ff605d 54%,
+    #ef343b 70%,
+    #b71f27 91%,
+    #87131b 94%,
+    #da3338 97%,
+    #631015
+  );
+}
+.balancing .fader-area:focus-within .cap {
+  outline: 2px solid white;
+  outline-offset: 2px;
 }
 .master .cap {
   background: linear-gradient(

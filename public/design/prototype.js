@@ -1,8 +1,10 @@
 import { source, canPan } from "./sources.js";
 import {
+  balancePeers,
   DemoMixerAdapter,
   channels as sampleChannels,
-  defaultGroups
+  defaultGroups,
+  groupTravel
 } from "./mixer-adapter.js";
 
 const motion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -136,8 +138,7 @@ function masterDescriptor() {
     number: `Bus ${bus().number}`
   };
 }
-function readControl(item) {
-  const state = mixer.read(busId);
+function readControl(item, state = mixer.read(busId)) {
   if (item.kind === "master")
     return { level: state.master, pan: state.masterPan, muted: state.muted };
   if (item.kind === "channel") return state.sends[item.channel];
@@ -259,31 +260,68 @@ function stripMarkup(item) {
       <div class="meters" aria-hidden="true"><i class="meter"></i>${master && bus().stereo ? '<i class="meter"></i>' : ""}</div>
       <span class="cap" style="top:${interpolate(scale, control.level, 0)}%"></span>
     </div>
-    <input class="fader" data-control="${escape(item.key)}" aria-label="${name} level" aria-valuetext="${db(control.level)} dB" type="range" aria-orientation="vertical" min="-90" max="${scale[0][0]}" step="0.5" value="${control.level}" ${disabled}>
+    <input class="fader" data-control="${escape(item.key)}" aria-label="${name} level" aria-valuetext="${db(control.level)} dB" type="range" aria-orientation="vertical" min="-90" max="${scale[0][0]}" step="0.1" value="${control.level}" ${disabled}>
   </div>
   <output class="fader-value" aria-hidden="true">${db(control.level)}</output>
   <button class="mute" data-mute="${escape(item.key)}" aria-label="Mute ${name}" aria-pressed="${control.muted}" ${disabled}>${icon("mute")}<span>${control.muted ? "Muted" : "Mute"}</span></button>`;
 }
 
-function bindFader(input, item) {
+function bindFader(input, item, faders) {
   const scale = scaleFor(item);
   const area = input.closest(".fader-area");
   const rail = area.querySelector(".rail");
   const cap = rail.querySelector(".cap");
   const output = area.nextElementSibling;
-  function update(requested) {
+  function set(requested) {
     const value = setLevel(item, requested);
-    writeLive();
     input.value = value;
     input.setAttribute("aria-valuetext", `${db(value)} dB`);
     output.textContent = db(value);
     cap.style.top = interpolate(scale, value, 0) + "%";
-    if (motion.matches) updateMeters();
+  }
+  if (item.kind !== "master") faders.push({ item, set });
+  function startBalance() {
+    const state = mixer.read(busId);
+    const start = readControl(item, state);
+    if (start.muted) return;
+    const peers = [];
+    for (const peer of faders) {
+      if (peer.item === item) continue;
+      const { level, muted } = readControl(peer.item, state);
+      if (muted || level <= -90) continue;
+      const travel =
+        peer.item.kind === "group"
+          ? groupTravel(state, peer.item.group)
+          : { down: level + 90, up: 10 - level };
+      peers.push({ ...travel, level, set: peer.set });
+    }
+    if (!peers.length) return;
+    bank.classList.add("balancing");
+    if (native) Haptics.selectionChanged().catch(() => {});
+    return {
+      peers,
+      level: start.level,
+      valueAt(position) {
+        // Extend the top segment beyond the rail. The selected fader stops
+        // at its ceiling, but the others can still make room for it.
+        const target =
+          position < 0
+            ? scale[0][0] * (1 - position / scale[1][1])
+            : interpolate(scale, position, 1);
+        return Math.round(target * 10) / 10;
+      }
+    };
   }
   bindSlider(input, rail, {
     kind: "volume",
     cap,
-    update,
+    hold: item.kind === "master" ? null : startBalance,
+    update(value, balance) {
+      set(value);
+      if (balance) balancePeers(balance.peers, value - balance.level);
+      writeLive();
+      if (motion.matches) updateMeters();
+    },
     position: value => interpolate(scale, value, 0),
     valueAt: position => Math.round(interpolate(scale, position, 1) * 2) / 2
   });
@@ -310,12 +348,13 @@ for (const picker of $$("[data-speed]")) {
   });
 }
 
+let pendingHold;
 // Work in track percentages so speed stays constant across the dB taper.
 // A drag is relative to the starting value, even if it begins off the cap.
 function bindSlider(
   input,
   rail,
-  { kind, position, valueAt, update, cap, open }
+  { kind, position, valueAt, update, cap, open, hold }
 ) {
   const area = open ? input : input.parentElement;
   const vertical = kind === "volume";
@@ -333,7 +372,16 @@ function bindSlider(
   }
 
   area.addEventListener("pointerdown", event => {
-    if (locked || input.disabled || event.button !== 0 || gesture) return;
+    // A second finger means independent drags, never a bank-wide move.
+    clearTimeout(pendingHold);
+    if (
+      locked ||
+      input.disabled ||
+      event.button !== 0 ||
+      gesture ||
+      bank.classList.contains("balancing")
+    )
+      return;
     suppressClick = false;
     const rect = rail.getBoundingClientRect();
     gesture = {
@@ -344,33 +392,38 @@ function bindSlider(
       origin: vertical ? rect.top : rect.left,
       length: vertical ? rect.height : rect.width,
       position: position(Number(input.value)),
+      value: Number(input.value),
       dragging: false,
       changed: false
     };
+    if (hold && event.isPrimary) {
+      pendingHold = gesture.timer = setTimeout(() => {
+        if (area.isConnected && !locked) gesture.balance = hold();
+      }, 500);
+    }
     if (live?.cloud) cloudGestures.add(event.pointerId);
     area.setPointerCapture(event.pointerId);
     input.focus({ preventScroll: true });
   });
 
   function change(value) {
-    if (value === Number(input.value)) return;
+    if (value === gesture.value) return;
     if (!gesture.changed) remember();
     gesture.changed = true;
-    update(value);
+    gesture.value = value;
+    update(value, gesture.balance);
   }
   function move(event) {
     const delta = event[axis] - gesture.start;
-    if (
-      !gesture.dragging &&
-      (Math.abs(delta) < 5 ||
-        Math.abs(delta) < Math.abs(event[cross] - gesture.across))
-    )
+    const across = Math.abs(event[cross] - gesture.across);
+    if (Math.abs(delta) >= 5 || across >= 5) clearTimeout(gesture.timer);
+    if (!gesture.dragging && (Math.abs(delta) < 5 || Math.abs(delta) < across))
       return;
     gesture.dragging = true;
     lastTap = null;
-    change(
-      valueAt(gesture.position + (100 * delta * speeds[kind]) / gesture.length)
-    );
+    const next =
+      gesture.position + (100 * delta * speeds[kind]) / gesture.length;
+    change(gesture.balance ? gesture.balance.valueAt(next) : valueAt(next));
   }
   function tap(event) {
     // Use pointer events because touch browsers don't reliably emit dblclick.
@@ -405,6 +458,11 @@ function bindSlider(
   area.addEventListener("pointermove", event => {
     if (gesture?.id === event.pointerId) move(event);
   });
+  function finish() {
+    clearTimeout(gesture.timer);
+    if (gesture.balance) bank.classList.remove("balancing");
+    gesture = null;
+  }
   area.addEventListener("pointerup", event => {
     if (gesture?.id !== event.pointerId) return;
     move(event);
@@ -416,18 +474,19 @@ function bindSlider(
     )
       tap(event);
     else lastTap = null;
-    gesture = null;
+    finish();
     if (cloudGestures.delete(event.pointerId)) writeLive();
   });
-  area.addEventListener("lostpointercapture", event => {
-    if (
-      gesture?.id === event.pointerId &&
-      cloudGestures.delete(event.pointerId) &&
-      gesture.changed
-    )
+  function cancel(event) {
+    if (gesture?.id !== event.pointerId) return;
+    const changed = gesture.changed;
+    finish();
+    lastTap = null;
+    if (cloudGestures.delete(event.pointerId) && changed)
       disconnect("Gesture cancelled. Reconnect to read the desk.");
-    if (gesture?.id === event.pointerId) gesture = lastTap = null;
-  });
+  }
+  area.addEventListener("pointercancel", cancel);
+  area.addEventListener("lostpointercapture", cancel);
 }
 
 function rememberSliderKey(event) {
@@ -462,7 +521,8 @@ function render() {
     `Select mixbus, ${bus().name}, bus ${bus().number}`
   );
   const all = [...items, master];
-  $$(".fader").forEach((input, index) => bindFader(input, all[index]));
+  const faders = [];
+  $$(".fader").forEach((input, index) => bindFader(input, all[index], faders));
   $$("[data-pan]").forEach((button, index) => {
     if (!button.disabled) bindPan(button, all[index]);
   });

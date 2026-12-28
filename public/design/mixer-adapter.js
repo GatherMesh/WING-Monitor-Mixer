@@ -136,6 +136,32 @@ function bounded(value, min, max) {
   return clamp(value, min, max);
 }
 
+// Available travel in dB. A group stops at the first member's limit.
+export function groupTravel(state, group) {
+  const { level } = state.groups[group.id];
+  const levels = group.members.map(id => state.sends[id].level);
+  return {
+    down: 90 + Math.min(level, ...levels),
+    up: Math.min(6 - level, 10 - Math.max(...levels))
+  };
+}
+
+// Share the opposite move from the original levels, in the desk's 0.1 dB
+// increments. Allocate the shortest travel first so any surplus is shared.
+export function balancePeers(peers, delta) {
+  const direction = delta > 0 ? "down" : "up";
+  const sorted = peers.slice().sort((a, b) => a[direction] - b[direction]);
+  let remaining = Math.round(Math.abs(delta) * 10);
+  for (const [index, peer] of sorted.entries()) {
+    const share = Math.min(
+      Math.round(peer[direction] * 10),
+      Math.floor(remaining / (sorted.length - index))
+    );
+    remaining -= share;
+    peer.set((Math.round(peer.level * 10) - Math.sign(delta) * share) / 10);
+  }
+}
+
 export class DemoMixerAdapter {
   constructor(layout) {
     this.buses = layout ? [layout.bus] : buses;
@@ -201,14 +227,14 @@ export class DemoMixerAdapter {
     const state = this.state(busId),
       current = state.groups[group.id];
     value = bounded(value, -90, 6);
-    // Stop the whole group at the first member's limit to retain its balance.
-    const delta = clamp(
-      value - current.level,
-      Math.max(...group.members.map(id => -90 - state.sends[id].level)),
-      Math.min(...group.members.map(id => 10 - state.sends[id].level))
-    );
-    for (const id of group.members) state.sends[id].level += delta;
-    current.level += delta;
+    const { down, up } = groupTravel(state, group);
+    const delta = clamp(value - current.level, -down, up);
+    // Avoid accumulating floating-point noise across fractional group moves.
+    // Even tiny differences look like new edits to the live desk.
+    const offset = level => Number((level + delta).toFixed(10));
+    for (const id of group.members)
+      state.sends[id].level = offset(state.sends[id].level);
+    current.level = offset(current.level);
     return current.level;
   }
   setGroupPan(busId, group, value) {

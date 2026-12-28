@@ -34,6 +34,7 @@ Open the invitation or enter the 6-character code (`AAA-AAA`) while online. Pick
 - **Demo** is a practice mix with simulated meters. It works offline and saves on this device.
 - On iOS and Android, use **Settings → Check & apply updates** while online to install the latest compatible update immediately. Save your plan first. Installing restarts the mixer and you’ll need to reconnect. Automatic updates download while you use the app and install when you put it in the background.
 - **Groups** adjusts the assigned channels together. **Channels** adjusts individual sends. Swipe horizontally or use **Prev** and **Next**. Tap the centre picker to filter by group.
+- **Rebalance** by holding a group or channel fader for half a second until the caps turn red. Drag up to lower the others or down to raise them. A 5 dB lift takes 1 dB from each of five other faders. Keep dragging up at the ceiling to lower the others further. This includes offscreen faders in the current view and skips Master, muted faders and silent channels. Release to finish. **Undo** restores the whole move.
 - Double-tap a fader for 0 dB or the open pan slider to centre it. In **Settings**, volume and pan drag speeds are independent and default to 0.25×. Use the lock before pocketing your phone.
 
 ## Adjust the master EQ
