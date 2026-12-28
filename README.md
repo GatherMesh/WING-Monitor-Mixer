@@ -1,14 +1,14 @@
-# WING Monitor Mixer
+# MonitorPilot
 
-[Website](https://gathermesh-mixer-au.web.app/) · [Try the demo](https://gathermesh-mixer-au.web.app/mixer/#demo) · [Downloads](https://gathermesh-mixer-au.web.app/#downloads) · [Show portal](https://gathermesh-mixer-au.web.app/admin/)
+[Website](https://monitorpilot.org/) · [Try the demo](https://monitorpilot.org/mixer/#demo) · [Downloads](https://monitorpilot.org/#downloads) · [Show portal](https://monitorpilot.org/admin/)
 
 ## Set up a rehearsal
 
-1. Open the [show portal](https://gathermesh-mixer-au.web.app/admin/) and sign in with any Google account. Choose a show from **Show**, or use **New show** to start with five example mixes. Replace the examples with your desk assignments.
+1. Open the [show portal](https://monitorpilot.org/admin/) and sign in with any Google account. Choose a show from **Show**, or use **New show** to start with five example mixes. Replace the examples with your desk assignments.
 2. Under **Channels**, label the inputs by their WING channel numbers, choose groups and use the arrows to order them. Under **Groups**, set names, colours, icons and visibility. Hiding a group leaves its channels available individually. Hide a channel to remove it from both views.
 3. Under **Mixes**, assign the correct bus and stereo setting. Expand **Sources in this mix** to limit what a particular musician sees. Disable unused mixes.
 4. Under **Network**, enter the private IPv4 address of the WING and the dedicated Wi-Fi name. Share a password only if everyone with a code should know it. The portal does not discover your desk or change its routing.
-5. **Publish changes** saves a revision of the selected show. Use **Copy band link** for a shared name picker, or **Copy link** under one person for direct access. **Copy band message** includes install instructions, the band link and every enabled mix’s name, link and code. Paste it only into a trusted band chat. The [musician page](https://gathermesh-mixer-au.web.app/mixer/) needs no login. Show setup is available on the web.
+5. **Publish changes** saves a revision of the selected show. Use **Copy band link** for a shared name picker, or **Copy link** under one person for direct access. **Copy band message** includes install instructions, the band link and every enabled mix’s name, link and code. Paste it only into a trusted band chat. The [musician page](https://monitorpilot.org/mixer/) needs no login. Show setup is available on the web.
 
 ## Manage multiple shows
 
@@ -20,13 +20,13 @@ New shows are private to the Google account that creates them. The original stag
 
 ## Join from a link
 
-Use **Copy link** beside a musician in the [show portal](https://gathermesh-mixer-au.web.app/admin/). Tapping that link opens their assigned mix in WING Monitor Mixer on a device with app links enabled, or in the [web mixer](https://gathermesh-mixer-au.web.app/mixer/) otherwise. **Copy band link** opens the name picker instead. If two invitations arrive while the first is loading, the latest valid code takes precedence.
+Use **Copy link** beside a musician in the [show portal](https://monitorpilot.org/admin/). Tapping that link opens their assigned mix in MonitorPilot on a device with app links enabled, or in the [web mixer](https://monitorpilot.org/mixer/) otherwise. **Copy band link** opens the name picker instead. If two invitations arrive while the first is loading, the latest valid code takes precedence.
 
-For cloud control, pair [WING Bridge](https://gathermesh-mixer-au.web.app/#downloads) on the mixer network with the band code. Each musician opens their **personal** link and taps **Connect via cloud** in the browser or app. Opening a link alone never writes to the desk.
+For cloud control, pair [MonitorPilot Bridge](https://monitorpilot.org/#downloads) on the mixer network with the band code. Each musician opens their **personal** link and taps **Connect via cloud** in the browser or app. Opening a link alone never writes to the desk.
 
 ## On the phone
 
-Open the invitation or enter the 6-character code (`AAA-AAA`) while online. Pick your name when using the shared code. Join the indicated Wi-Fi in phone settings, allow local network access and tap **Connect to mixer**. Tap the mix name to reopen connection details. The native apps support direct Wi-Fi control. A computer on the mixer network can also run the [Rust cloud bridge](bridge/README.md). Open **WING Bridge.app** and pair with the band code. It follows the published mixer IP and serves every enabled mix. Enable OSC and allow UDP 2223 on the local network. Guest-network device isolation can block replies. Start with headphone volume low and verify the bus assignment at soundcheck.
+Open the invitation or enter the 6-character code (`AAA-AAA`) while online. Pick your name when using the shared code. Join the indicated Wi-Fi in phone settings, allow local network access and tap **Connect to mixer**. Tap the mix name to reopen connection details. The native apps support direct Wi-Fi control. A computer on the mixer network can also run the [Rust cloud bridge](bridge/README.md). Open **MonitorPilot Bridge.app** and pair with the band code. It follows the published mixer IP and serves every enabled mix. Enable OSC and allow UDP 2223 on the local network. Guest-network device isolation can block replies. Start with headphone volume low and verify the bus assignment at soundcheck.
 
 - **Plan** edits a local mix. Use **Settings → Mix preset** to save or load a shared plan. Anyone with the code can replace the shared preset.
 - **Live** reads the current console state before enabling writes. Connecting replaces unsaved edits. No preset or offline edit is replayed. Returning from the background, changing the published layout or losing replies requires a fresh connection.
@@ -78,13 +78,13 @@ Run `npm run test:shows` to verify show isolation and shared-stage migration wit
 
 Before live use, verify with the actual console at low levels. Confirm that connecting makes no writes, moving one send changes only its assigned bus, mute and pan match the desk, group levels maintain relative balance and losing the connection stops control. The automated tests and simulated UDP peer do not establish physical console compatibility.
 
-Invitation URLs use /join with the code in the URL fragment. The hosting build serves app associations for iOS and Android. Add the Google Play signing certificate fingerprint to portal/associations/assetlinks.json when Play App Signing is configured. The existing fingerprint is for the directly signed APK.
+Invitations use `https://monitorpilot.org/join` with the code in the URL fragment. Keep the original Firebase Hosting domain active for previously shared links. Both hosts serve the iOS and Android association files. Android verification covers Google Play and directly signed builds. Keep `monitorpilot.org` in Firebase Authentication’s authorized domains for Google sign-in.
 
 ### Automated website and desktop releases
 
 [Website and desktop releases](.github/workflows/desktop.yml) runs on pull requests and pushes to `master`. A successful check on `master` deploys only Firebase Hosting. The deployment service account uses GitHub OIDC restricted to this repository, workflow and branch. Firebase rules and native store builds are separate.
 
-Changes to the bridge, desktop icon or Firebase public configuration on `master` also publish WING Bridge. Use **Run workflow** on `master` to request a fresh release without changing the source. The workflow uses the run number as the patch version in `desktop-v1.0.N`. Each OS has a stable filename linked through GitHub’s latest release. All three archives must pass verification before the draft goes live with `SHA256SUMS`. Keep other GitHub releases out of the Latest slot.
+Changes to the bridge, desktop icon or Firebase public configuration on `master` also publish MonitorPilot Bridge. Use **Run workflow** on `master` to request a fresh release without changing the source. The workflow uses the run number as the patch version in `desktop-v1.0.N`. Each OS has a stable filename linked through GitHub’s latest release. All three archives must pass verification before the draft goes live with `SHA256SUMS`. Keep other GitHub releases out of the Latest slot.
 
 The macOS job reads secrets from the `desktop-signing` environment, restricted to the `master` branch. For rotation, replace `MAC_CERTIFICATE_BASE64` with the base64-encoded PKCS#12 export of one Developer ID Application identity and update `MAC_CERTIFICATE_PASSWORD`. For notarization, update `NOTARY_KEY_BASE64` (the base64-encoded App Store Connect .p8), `NOTARY_KEY_ID` and `NOTARY_ISSUER_ID` together. Omit the issuer only for an individual API key. Keep keys outside the repository. The build signs the helper and app with hardened runtime and timestamps, waits for Apple acceptance, staples the ticket and checks Gatekeeper.
 

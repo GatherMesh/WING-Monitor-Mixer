@@ -43,7 +43,7 @@ actor BandKeychain {
 
     func save(_ code: String) throws {
         let values: [String: Any] = [
-            kSecAttrLabel as String: "WING Bridge band code",
+            kSecAttrLabel as String: "MonitorPilot Bridge band code",
             kSecValueData as String: Data(code.utf8)
         ]
         let status = SecItemAdd(item.merging(values) { _, new in new } as CFDictionary, nil)

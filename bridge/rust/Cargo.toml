@@ -1,5 +1,5 @@
 [package]
-name = "wing-bridge"
+name = "monitorpilot-bridge"
 edition = "2024"
 version = "0.1.0"
 publish = false

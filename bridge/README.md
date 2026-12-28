@@ -1,12 +1,12 @@
-# WING Bridge
+# MonitorPilot Bridge
 
 ## Pair on a Mac
 
 1. Keep the Mac awake on the WING network with internet access. Enable OSC on the desk and allow UDP 2223 locally. No inbound internet port is needed.
-2. In the [show portal](https://gathermesh-mixer-au.web.app/admin/), select the show and check the enabled mixes, bus assignments and inputs. Under **Network**, set the private WING address and **Publish changes**. Click the displayed band code to copy it.
-3. Open **WING Bridge.app** in this folder. Paste the published band code and click **Connect**. Both `AAA-AAA` and existing 12-character band codes work until replaced. You can also launch the app using **Start WING Bridge.command**. It builds the app if missing.
+2. In the [show portal](https://monitorpilot.org/admin/), select the show and check the enabled mixes, bus assignments and inputs. Under **Network**, set the private WING address and **Publish changes**. Click the displayed band code to copy it.
+3. Open **MonitorPilot Bridge.app** in this folder. Paste the published band code and click **Connect**. Both `AAA-AAA` and existing 12-character band codes work until replaced. You can also launch the app using **Start MonitorPilot Bridge.command**. It builds the app if missing.
 4. Close the window to keep the bridge running. Use the waveform icon in the Mac menu bar to show the window, open the portal, disconnect or quit.
-5. Optionally turn on **Launch at Login** in the window or waveform menu. If macOS asks for approval, open **Settings…** and allow WING Bridge in Login Items. Keep the app in its chosen location.
+5. Optionally turn on **Launch at Login** in the window or waveform menu. If macOS asks for approval, open **Settings…** and allow MonitorPilot Bridge in Login Items. Keep the app in its chosen location.
 
 After the first successful pairing, the app stores the band code in this Mac’s login Keychain and automatically reconnects each time the app starts. **Disconnect** stops the current session and keeps the code. Select **Reconnect** to resume. To switch bands or remove the code from this Mac, select **Forget band…**. A revoked code is removed when the bridge detects it. Temporary network outages keep the pairing and the bridge retries automatically.
 
@@ -23,8 +23,8 @@ On macOS 14 or newer with Xcode tools and a current Rust toolchain, run `bridge/
 For a terminal-only build, run `cargo build --release --locked --manifest-path bridge/rust/Cargo.toml`. The commands below accept the code from standard input or `WING_BAND_CODE`. Terminal input can be visible. The first verifies the band without opening rooms or contacting a desk. The second runs the bridge.
 
 ```sh
-bridge/rust/target/release/wing-bridge --check
-bridge/rust/target/release/wing-bridge
+bridge/rust/target/release/monitorpilot-bridge --check
+bridge/rust/target/release/monitorpilot-bridge
 ```
 
 ## Firebase setup

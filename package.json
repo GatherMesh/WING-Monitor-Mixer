@@ -1,5 +1,5 @@
 {
-  "name": "wing-monitor-mix",
+  "name": "monitorpilot",
   "version": "0.0.1",
   "private": true,
   "description": "Plan and adjust personal monitor mixes for a WING console.",
@@ -68,5 +68,5 @@
   "engines": {
     "node": ">= 26 || ^24 || ^22.12"
   },
-  "productName": "WING Monitor Mixer"
+  "productName": "MonitorPilot"
 }

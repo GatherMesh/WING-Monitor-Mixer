@@ -64,8 +64,12 @@ jobs:
 
   hosting:
     concurrency: mixer-hosting
-    needs: check
-    if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
+    # A bridge rename must not publish links before the matching archives exist.
+    needs: [check, release]
+    if: >-
+      ${{ !cancelled() && github.ref == 'refs/heads/master' && github.event_name != 'pull_request' &&
+      needs.check.result == 'success' &&
+      (needs.check.outputs.version == '' || needs.release.result == 'success') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -124,11 +128,11 @@ jobs:
       - name: Package Windows x64
         if: runner.os == 'Windows'
         run: |
-          Compress-Archive -Path bridge/rust/target/release/wing-bridge.exe, bridge/README.md -DestinationPath WING-Bridge-Windows-x64.zip
+          Compress-Archive -Path bridge/rust/target/release/monitorpilot-bridge.exe, bridge/README.md -DestinationPath MonitorPilot-Bridge-Windows-x64.zip
       - name: Package Linux x64
         if: runner.os == 'Linux'
         run: |
-          tar -czf WING-Bridge-Linux-x64.tar.gz -C bridge README.md -C rust/target/release wing-bridge
+          tar -czf MonitorPilot-Bridge-Linux-x64.tar.gz -C bridge README.md -C rust/target/release monitorpilot-bridge
       - name: Test pairing and build universal macOS app
         if: runner.os == 'macOS'
         env:
@@ -151,7 +155,7 @@ jobs:
         if: needs.check.outputs.version != ''
         with:
           name: bridge-${{ runner.os }}
-          path: WING-Bridge-*
+          path: MonitorPilot-Bridge-*
           if-no-files-found: error
           retention-days: 5
 
@@ -174,10 +178,14 @@ jobs:
           GH_REPO: ${{ github.repository }}
           VERSION: ${{ needs.check.outputs.version }}
         run: |
-          unzip -t WING-Bridge-Windows-x64.zip wing-bridge.exe
-          unzip -t WING-Bridge-macOS-universal.zip 'WING Bridge.app/Contents/MacOS/*'
-          tar -tzf WING-Bridge-Linux-x64.tar.gz wing-bridge
-          sha256sum WING-Bridge-* > SHA256SUMS
+          unzip -t MonitorPilot-Bridge-Windows-x64.zip monitorpilot-bridge.exe
+          unzip -t MonitorPilot-Bridge-macOS-universal.zip 'MonitorPilot Bridge.app/Contents/MacOS/*'
+          tar -tzf MonitorPilot-Bridge-Linux-x64.tar.gz monitorpilot-bridge
+          # Preserve direct download URLs in previously shared messages.
+          for file in MonitorPilot-Bridge-*; do
+            cp "$file" "${file/MonitorPilot-/WING-}"
+          done
+          sha256sum MonitorPilot-Bridge-* WING-Bridge-* > SHA256SUMS
           # A slower, older build must never take over the latest download URLs.
           latest=$(gh release list --limit 1 --exclude-drafts --exclude-pre-releases --json tagName --jq '.[0].tagName // ""')
           if [[ "$latest" =~ ^desktop-v1[.]0[.]([0-9]+)$ ]] && (( BASH_REMATCH[1] >= GITHUB_RUN_NUMBER )); then
@@ -185,5 +193,5 @@ jobs:
             exit 0
           fi
           gh release create "desktop-v$VERSION" --target "$GITHUB_SHA" --draft --generate-notes \
-            --title "WING Bridge $VERSION" WING-Bridge-* SHA256SUMS
+            --title "MonitorPilot Bridge $VERSION" MonitorPilot-Bridge-* WING-Bridge-* SHA256SUMS
           gh release edit "desktop-v$VERSION" --draft=false --latest

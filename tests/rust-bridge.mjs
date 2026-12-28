@@ -165,18 +165,22 @@ try {
       proof: "wrong"
     })
   );
-  const invalid = spawn("bridge/rust/target/debug/wing-bridge", ["--check"], {
-    env: {
-      ...process.env,
-      WING_EMULATOR: "1",
-      WING_BAND_CODE: stage.mixes[0].code
+  const invalid = spawn(
+    "bridge/rust/target/debug/monitorpilot-bridge",
+    ["--check"],
+    {
+      env: {
+        ...process.env,
+        WING_EMULATOR: "1",
+        WING_BAND_CODE: stage.mixes[0].code
+      }
     }
-  });
+  );
   assert.equal((await once(invalid, "exit"))[0], 1);
   const epoch = async code =>
     (await get(ref(db, "rooms/" + roomId(code) + "/epoch"))).val();
   let output = "";
-  bridge = spawn("bridge/rust/target/debug/wing-bridge", [], {
+  bridge = spawn("bridge/rust/target/debug/monitorpilot-bridge", [], {
     env: {
       ...process.env,
       WING_EMULATOR: "1",
@@ -324,13 +328,17 @@ try {
   await waitFor(async () => !(await readEpoch(stage.mixes[1].code)));
   // The menu bar process owns the worker via a pipe. The status stream
   // must be usable without passing any invite or credentials on the command line.
-  bridge = spawn("bridge/rust/target/debug/wing-bridge", ["--desktop"], {
-    env: {
-      ...process.env,
-      WING_EMULATOR: "1",
-      WING_TEST_PORT: String(desk.address().port)
+  bridge = spawn(
+    "bridge/rust/target/debug/monitorpilot-bridge",
+    ["--desktop"],
+    {
+      env: {
+        ...process.env,
+        WING_EMULATOR: "1",
+        WING_TEST_PORT: String(desk.address().port)
+      }
     }
-  });
+  );
   let events = "";
   bridge.stdout.on("data", chunk => {
     events += chunk;

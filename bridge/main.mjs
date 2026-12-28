@@ -42,7 +42,7 @@ export async function startBridge(env, signal, fail, createDesk = wingDesk) {
     codes.some(code => !validCode(code))
   )
     throw Error("Check .env.bridge against bridge/README.md");
-  const app = initializeApp(firebaseOptions(emulator), "wing-bridge");
+  const app = initializeApp(firebaseOptions(emulator), "monitorpilot-bridge");
   const auth = getAuth(app),
     firestore = getFirestore(app);
   if (emulator) {

@@ -30,7 +30,7 @@ async fn main() -> Result<()> {
     let check = arg.as_deref() == Some("--check");
     ensure!(
         desktop || check || arg.is_none(),
-        "Usage: wing-bridge [--check]"
+        "Usage: monitorpilot-bridge [--check]"
     );
     let mut raw = if desktop {
         String::new()

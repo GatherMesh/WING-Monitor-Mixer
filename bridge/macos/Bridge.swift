@@ -3,7 +3,7 @@ import SwiftUI
 
 private let gold = Color(red: 1, green: 0.81, blue: 0.28)
 private let canvas = Color(red: 0.072, green: 0.08, blue: 0.094)
-private let adminURL = URL(string: "https://gathermesh-mixer-au.web.app/admin/")!
+private let adminURL = URL(string: "https://monitorpilot.org/admin/")!
 
 struct Report: Decodable {
     struct Status: Decodable {
@@ -56,7 +56,7 @@ final class Bridge: ObservableObject {
 
     init(keychain: BandKeychain = BandKeychain(),
          executable: URL = Bundle.main.executableURL!.deletingLastPathComponent()
-            .appendingPathComponent("wing-bridge-core")) {
+            .appendingPathComponent("monitorpilot-bridge-core")) {
         self.keychain = keychain
         self.executable = executable
     }
@@ -196,7 +196,7 @@ struct Panel: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 11) {
                 Mark()
-                Text("WING Bridge").font(.system(size: 17, weight: .semibold))
+                Text("MonitorPilot Bridge").font(.system(size: 17, weight: .semibold))
                 Spacer()
                 Circle().fill(warning ? Color.orange : report.phase == "ready" ? .green : bridge.running ? gold : .gray)
                     .frame(width: 8, height: 8)
@@ -205,7 +205,7 @@ struct Panel: View {
             }
             Divider().padding(.vertical, 18)
             Text(paused ? "Band saved" : report.title).font(.system(size: 23, weight: .semibold))
-            Text(paused ? "Reconnect now or open WING Bridge again to reconnect automatically." : report.note).font(.system(size: 14)).lineSpacing(2)
+            Text(paused ? "Reconnect now or open MonitorPilot Bridge again to reconnect automatically." : report.note).font(.system(size: 14)).lineSpacing(2)
                 .foregroundStyle(warning ? .orange : .secondary)
                 .fixedSize(horizontal: false, vertical: true).padding(.top, 6)
             if bridge.running {
@@ -336,7 +336,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 394, height: 422),
             styleMask: [.titled,.closable,.miniaturizable], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
-        window.title = "WING Bridge"
+        window.title = "MonitorPilot Bridge"
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         window.appearance = NSAppearance(named: .darkAqua)
@@ -359,10 +359,10 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         symbol.isTemplate = true
         item.button?.image = symbol
-        item.button?.setAccessibilityLabel("WING Bridge")
+        item.button?.setAccessibilityLabel("MonitorPilot Bridge")
         let menu = NSMenu()
         menu.addItem(summary)
-        menu.addItem(withTitle:"Show WING Bridge", action:#selector(show), keyEquivalent:"").target = self
+        menu.addItem(withTitle:"Show MonitorPilot Bridge", action:#selector(show), keyEquivalent:"").target = self
         disconnect.target = self
         menu.addItem(disconnect)
         menu.delegate = self
@@ -370,17 +370,17 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(launch)
         menu.addItem(withTitle:"Open Admin Portal…", action:#selector(admin), keyEquivalent:"").target = self
         menu.addItem(.separator())
-        menu.addItem(withTitle:"Quit WING Bridge", action:#selector(quit),keyEquivalent:"q").target = self
+        menu.addItem(withTitle:"Quit MonitorPilot Bridge", action:#selector(quit),keyEquivalent:"q").target = self
         item.menu = menu
         bridge.onUpdate = { [weak self] in self?.refresh() }
         refresh()
         let appMenu = NSMenu()
-        let application = appMenu.addItem(withTitle:"WING Bridge",action:nil,keyEquivalent:"")
-        let commands = NSMenu(title:"WING Bridge")
-        commands.addItem(withTitle:"Show WING Bridge", action:#selector(show),keyEquivalent:"").target = self
+        let application = appMenu.addItem(withTitle:"MonitorPilot Bridge",action:nil,keyEquivalent:"")
+        let commands = NSMenu(title:"MonitorPilot Bridge")
+        commands.addItem(withTitle:"Show MonitorPilot Bridge", action:#selector(show),keyEquivalent:"").target = self
         commands.addItem(withTitle:"Close Window", action:#selector(NSWindow.performClose(_:)), keyEquivalent:"w")
         commands.addItem(.separator())
-        commands.addItem(withTitle:"Quit WING Bridge", action:#selector(quit),keyEquivalent:"q").target = self
+        commands.addItem(withTitle:"Quit MonitorPilot Bridge", action:#selector(quit),keyEquivalent:"q").target = self
         application.submenu = commands
         let edit = appMenu.addItem(withTitle:"Edit", action:nil, keyEquivalent:"")
         let editMenu = NSMenu(title:"Edit")
@@ -412,7 +412,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let title = bridge.running ? report.title : "Disconnected"
         summary.title = report.phase == "ready" ? "\(title) · \(report.status.clients) connected" : title
         disconnect.isHidden = !bridge.running
-        item.button?.toolTip = "WING Bridge · " + summary.title
+        item.button?.toolTip = "MonitorPilot Bridge · " + summary.title
     }
 
     @objc func show() {

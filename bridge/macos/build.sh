@@ -2,10 +2,10 @@
 set -eu
 cd "$(dirname "$0")/../.."
 if [ -f "$HOME/.cargo/env" ]; then . "$HOME/.cargo/env"; fi
-app="${BRIDGE_APP:-bridge/WING Bridge.app}"
+app="${BRIDGE_APP:-bridge/MonitorPilot Bridge.app}"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
-contents="$tmp/WING Bridge.app/Contents"
+contents="$tmp/MonitorPilot Bridge.app/Contents"
 mkdir -p "$contents/MacOS" "$contents/Resources" "$tmp/Bridge.iconset"
 cp bridge/macos/Info.plist "$contents/"
 export MACOSX_DEPLOYMENT_TARGET=14.0
@@ -13,20 +13,20 @@ build_slice() {
   arch=$1
   target=$2
   cargo build --locked --release --manifest-path bridge/rust/Cargo.toml --target "$target"
-  cp "bridge/rust/target/$target/release/wing-bridge" "$tmp/core-$arch"
+  cp "bridge/rust/target/$target/release/monitorpilot-bridge" "$tmp/core-$arch"
   xcrun swiftc -target "$arch-apple-macosx14.0" -parse-as-library -O \
     bridge/macos/Bridge.swift bridge/macos/Preferences.swift -o "$tmp/app-$arch"
 }
 if [ "${UNIVERSAL:-0}" = 1 ]; then
   build_slice arm64 aarch64-apple-darwin
   build_slice x86_64 x86_64-apple-darwin
-  xcrun lipo -create "$tmp"/core-* -output "$contents/MacOS/wing-bridge-core"
-  xcrun lipo -create "$tmp"/app-* -output "$contents/MacOS/WING Bridge"
+  xcrun lipo -create "$tmp"/core-* -output "$contents/MacOS/monitorpilot-bridge-core"
+  xcrun lipo -create "$tmp"/app-* -output "$contents/MacOS/MonitorPilot Bridge"
 else
   arch=$(uname -m)
   build_slice "$arch" "$(rustc -vV | sed -n 's/^host: //p')"
-  mv "$tmp/core-$arch" "$contents/MacOS/wing-bridge-core"
-  mv "$tmp/app-$arch" "$contents/MacOS/WING Bridge"
+  mv "$tmp/core-$arch" "$contents/MacOS/monitorpilot-bridge-core"
+  mv "$tmp/app-$arch" "$contents/MacOS/MonitorPilot Bridge"
 fi
 if [ -n "${BRIDGE_VERSION:-}" ]; then
   plutil -replace CFBundleShortVersionString -string "$BRIDGE_VERSION" "$contents/Info.plist"
@@ -43,9 +43,9 @@ if [ -n "${SIGN_IDENTITY:-}" ]; then
 else
   set -- --sign -
 fi
-codesign --force "$@" "$contents/MacOS/wing-bridge-core"
-codesign --force "$@" "$tmp/WING Bridge.app"
-codesign --verify --deep --strict "$tmp/WING Bridge.app"
+codesign --force "$@" "$contents/MacOS/monitorpilot-bridge-core"
+codesign --force "$@" "$tmp/MonitorPilot Bridge.app"
+codesign --verify --deep --strict "$tmp/MonitorPilot Bridge.app"
 if [ -e "$app" ]; then mv "$app" "$tmp/previous.app"; fi
-mv "$tmp/WING Bridge.app" "$app"
+mv "$tmp/MonitorPilot Bridge.app" "$app"
 echo "Built $app"

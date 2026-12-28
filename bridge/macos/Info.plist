@@ -2,8 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>CFBundleExecutable</key><string>WING Bridge</string>
-  <key>CFBundleName</key><string>WING Bridge</string>
+  <key>CFBundleExecutable</key><string>MonitorPilot Bridge</string>
+  <key>CFBundleName</key><string>MonitorPilot Bridge</string>
   <key>CFBundleIdentifier</key><string>com.gathermesh.monitor-mixer.bridge</string>
   <key>CFBundleIconFile</key><string>Bridge.icns</string>
   <key>CFBundlePackageType</key><string>APPL</string>
@@ -11,6 +11,6 @@
   <key>CFBundleVersion</key><string>1</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSUIElement</key><true/>
-  <key>NSLocalNetworkUsageDescription</key><string>WING Bridge sends musician controls to the WING mixer on your local network.</string>
+  <key>NSLocalNetworkUsageDescription</key><string>MonitorPilot Bridge sends musician controls to the WING mixer on your local network.</string>
 </dict>
 </plist>

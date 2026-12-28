@@ -19,8 +19,8 @@ security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keycha
 security list-keychains -d user -s "$keychain"
 identity=$(security find-identity -v -p codesigning "$keychain" | awk '/"Developer ID Application:/ {print $2}')
 [[ "$identity" =~ ^[A-F0-9]{40}$ ]] || { echo "Expected one Developer ID Application identity"; exit 1; }
-app="bridge/WING Bridge.app"
-for target in "$app/Contents/MacOS/wing-bridge-core" "$app"; do
+app="bridge/MonitorPilot Bridge.app"
+for target in "$app/Contents/MacOS/monitorpilot-bridge-core" "$app"; do
   codesign --force --timestamp --options runtime --sign "$identity" "$target"
 done
 export NOTARY_KEY_PATH="$tmp/AuthKey.p8"

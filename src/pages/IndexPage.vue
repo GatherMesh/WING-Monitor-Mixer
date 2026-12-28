@@ -1,5 +1,5 @@
 <template>
-  <a href="design/index.html">Open WING Monitor Mixer</a>
+  <a href="design/index.html">Open MonitorPilot</a>
 </template>
 
 <script setup lang="ts">

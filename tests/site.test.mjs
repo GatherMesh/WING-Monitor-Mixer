@@ -13,6 +13,9 @@ await test("public pages, download targets and crawler boundaries", async t => {
   const read = path => readFile(dir + path, "utf8");
   const home = await read("/index.html");
   const sitemap = await read("/sitemap.xml");
+  assert.ok(home.includes('property="og:site_name" content="MonitorPilot"'));
+  assert.ok(home.includes('rel="canonical" href="https://monitorpilot.org/"'));
+  assert.doesNotMatch(sitemap, /web\.app/);
   assert.match(home, /href="\/mixer\/#demo"/);
   assert.doesNotMatch(home, /noindex|{{/);
   assert.doesNotMatch(sitemap, /\/(admin|mixer|join)/);
@@ -38,7 +41,7 @@ await test("public pages, download targets and crawler boundaries", async t => {
       html.match(/<script type="application\/ld\+json">(.*?)<\/script>/)[1]
     );
     assert.ok(html.includes('rel="canonical" href="' + metadata.url + '"'));
-    assert.ok(metadata.url.endsWith(path));
+    assert.equal(metadata.url, "https://monitorpilot.org" + path);
     if (["ios", "android"].includes(os)) continue;
     const root =
       "https://github.com/GatherMesh/WING-Monitor-Mixer/releases/latest/download/";

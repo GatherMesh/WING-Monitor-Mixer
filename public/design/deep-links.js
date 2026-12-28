@@ -1,6 +1,5 @@
 import { normalize, validCode } from "./session.js";
-
-const appOrigin = "https://gathermesh-mixer-au.web.app";
+import { publicOrigin, legacyOrigin } from "./origins.js";
 
 // Native links must match the verified domain and path. On the web the
 // standalone mixer can also receive the fragment from the Quasar entry.
@@ -12,7 +11,9 @@ export function invitationCode(url, webOrigin) {
     return null;
   }
   if (
-    link.origin !== (webOrigin ?? appOrigin) ||
+    (webOrigin
+      ? link.origin !== webOrigin
+      : ![publicOrigin, legacyOrigin].includes(link.origin)) ||
     link.username ||
     link.password
   )

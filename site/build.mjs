@@ -1,17 +1,17 @@
 import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { icon } from "./icons.mjs";
+import { publicOrigin as origin } from "../public/design/origins.js";
 
-const origin = "https://gathermesh-mixer-au.web.app";
 const repo = "https://github.com/GatherMesh/WING-Monitor-Mixer";
 const bridge = {
   macos: {
     name: "macOS",
     icon: "apple",
     format: "macOS 14+ · Intel and Apple silicon",
-    file: "WING-Bridge-macOS-universal.zip",
+    file: "MonitorPilot-Bridge-macOS-universal.zip",
     steps: [
-      "Unzip the download and move WING Bridge to Applications.",
-      "Open WING Bridge, allow local network access and enter your band code.",
+      "Unzip the download and move MonitorPilot Bridge to Applications.",
+      "Open MonitorPilot Bridge, allow local network access and enter your band code.",
       "Click Connect. Close the window to keep the bridge running in the menu bar."
     ]
   },
@@ -19,10 +19,10 @@ const bridge = {
     name: "Windows",
     icon: "windows",
     format: "Windows x64 · Console app",
-    file: "WING-Bridge-Windows-x64.zip",
+    file: "MonitorPilot-Bridge-Windows-x64.zip",
     steps: [
       "Extract the ZIP to a folder on your PC.",
-      "Open wing-bridge.exe and enter the band code in the console window.",
+      "Open monitorpilot-bridge.exe and enter the band code in the console window.",
       "Keep the window open for the show. Press Ctrl+C to disconnect."
     ]
   },
@@ -30,16 +30,16 @@ const bridge = {
     name: "Linux",
     icon: "linux",
     format: "Linux x86-64 · Terminal app",
-    file: "WING-Bridge-Linux-x64.tar.gz",
+    file: "MonitorPilot-Bridge-Linux-x64.tar.gz",
     steps: [
-      "In your download folder, run <code>tar -xzf WING-Bridge-Linux-x64.tar.gz</code>.",
-      "Run <code>./wing-bridge</code> and enter the band code when prompted.",
+      "In your download folder, run <code>tar -xzf MonitorPilot-Bridge-Linux-x64.tar.gz</code>.",
+      "Run <code>./monitorpilot-bridge</code> and enter the band code when prompted.",
       "Leave the terminal open during the show. Press Ctrl+C to disconnect."
     ]
   }
 };
 const brand =
-  '<a class="brand" href="/"><img src="/mark.svg" alt="" width="38" height="34">WING Monitor Mixer</a>';
+  '<a class="brand" href="/"><img src="/mark.svg" alt="" width="38" height="34">MonitorPilot</a>';
 const open = `<a href="/mixer/" class="button small">Open mixer ${icon("arrow")}</a>`;
 const page = (path, title, description, body, schema) => `<!doctype html>
 <html lang="en"><head>
@@ -51,7 +51,7 @@ const page = (path, title, description, body, schema) => `<!doctype html>
 <meta name="theme-color" content="#090a0b">
 <link rel="icon" href="/mark.svg">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="WING Monitor Mixer">
+<meta property="og:site_name" content="MonitorPilot">
 <meta property="og:title" content="${title}">
 <meta property="og:description" content="${description}">
 <meta property="og:url" content="${origin + path}">
@@ -67,7 +67,7 @@ const page = (path, title, description, body, schema) => `<!doctype html>
 ${open}<button id="menu" aria-label="Menu" aria-expanded="false" aria-controls="nav">${icon("menu")}</button></div></header>
 <main>${body}</main>
 <footer><div class="wrap"><div class="bar">${brand}<div class="links"><a href="/mixer/">Web mixer</a><a href="/admin/">Show portal</a><a href="/support">Support</a><a href="/privacy">Privacy</a></div></div>
-<p>© GatherMesh. An independent app for the Behringer WING. No affiliation with or endorsement by Behringer.</p></div></footer>
+<p>© Queensland Christian Event Collective Pty Ltd. An independent app for the Behringer WING. No affiliation with or endorsement by Behringer.</p></div></footer>
 </body></html>`;
 
 function external(value) {
@@ -90,11 +90,11 @@ export async function buildSite(web) {
       label: ios ? "Get the iOS app" : "Install TestFlight",
       steps: ios
         ? [
-            "Open the download link on your iPhone or iPad and install WING Monitor Mixer."
+            "Open the download link on your iPhone or iPad and install MonitorPilot."
           ]
         : [
             "The beta requires a tester invitation. Install Apple’s TestFlight on your iPhone or iPad to get started.",
-            "Open your WING Monitor Mixer tester invitation, then tap Install. Ask your engineer for an invitation if you don’t have one."
+            "Open your MonitorPilot tester invitation, then tap Install. Ask your engineer for an invitation if you don’t have one."
           ]
     },
     android: {
@@ -107,8 +107,8 @@ export async function buildSite(web) {
       label: android ? "Download for Android" : "Open web mixer",
       steps: [
         android
-          ? "Open the download on your Android device and install WING Monitor Mixer."
-          : "Ask your engineer for the signed WING Monitor Mixer APK or use the web mixer with WING Bridge."
+          ? "Open the download on your Android device and install MonitorPilot."
+          : "Ask your engineer for the signed MonitorPilot APK or use the web mixer with MonitorPilot Bridge."
       ]
     }
   };
@@ -116,13 +116,13 @@ export async function buildSite(web) {
   for (const [slug, title, description] of [
     [
       "support",
-      "WING Monitor Mixer support",
+      "MonitorPilot support",
       "Learn how to join your monitor mix, install the mobile apps and troubleshoot Wi-Fi or cloud control on a Behringer WING."
     ],
     [
       "privacy",
-      "WING Monitor Mixer privacy",
-      "How WING Monitor Mixer handles personal mix codes, show data, network settings and cloud connections."
+      "MonitorPilot privacy",
+      "How MonitorPilot handles personal mix codes, show data, network settings and cloud connections."
     ]
   ]) {
     const path = "/" + slug;
@@ -152,11 +152,11 @@ export async function buildSite(web) {
       const path = "/download/" + key + "/";
       paths.push(path);
       rows[section] += row(path, platform.icon, name, format);
-      const product = file ? "WING Bridge" : "WING Monitor Mixer";
+      const product = file ? "MonitorPilot Bridge" : "MonitorPilot";
       const title = `${file ? "Download " : ""}${product} for ${name}`;
       const description = file
-        ? `Connect a Behringer WING console to your band’s web and mobile mixers with WING Bridge for ${name}. Get the desktop software and pairing instructions.`
-        : `Set up personal monitor mixing on ${name}. Adjust levels, pan, mute and EQ from the stage with WING Monitor Mixer for Behringer WING.`;
+        ? `Connect a Behringer WING console to your band’s web and mobile mixers with MonitorPilot Bridge for ${name}. Get the desktop software and pairing instructions.`
+        : `Set up personal monitor mixing on ${name}. Adjust levels, pan, mute and EQ from the stage with MonitorPilot for Behringer WING.`;
       const href = file
         ? repo + "/releases/latest/download/" + file
         : platform.href;
@@ -191,11 +191,11 @@ export async function buildSite(web) {
     web + "/index.html",
     page(
       "/",
-      "WING Monitor Mixer | Personal monitor mixing for Behringer WING",
+      "MonitorPilot | Personal monitor mixing for Behringer WING",
       "Control your in-ear monitor mix from your phone, tablet or browser. Adjust channels, groups and six-band EQ on a Behringer WING. Try the interactive demo.",
       home,
       {
-        name: "WING Monitor Mixer",
+        name: "MonitorPilot",
         operatingSystem: "iOS, iPadOS, Android, Web",
         screenshot: origin + "/assets/mixer.webp"
       }

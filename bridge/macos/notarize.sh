@@ -1,11 +1,11 @@
 #!/bin/bash
 # Package an already Developer ID signed app. Credentials stay outside the bundle.
 set -euo pipefail
-app=${BRIDGE_APP:-bridge/WING Bridge.app}
-out=WING-Bridge-macOS-universal.zip
+app=${BRIDGE_APP:-bridge/MonitorPilot Bridge.app}
+out=MonitorPilot-Bridge-macOS-universal.zip
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-for exe in "$app/Contents/MacOS/wing-bridge-core" "$app/Contents/MacOS/WING Bridge"; do
+for exe in "$app/Contents/MacOS/monitorpilot-bridge-core" "$app/Contents/MacOS/MonitorPilot Bridge"; do
   xcrun lipo "$exe" -verify_arch arm64 x86_64
   codesign --verify --strict --all-architectures "$exe"
   info=$(codesign -dvv "$exe" 2>&1)
