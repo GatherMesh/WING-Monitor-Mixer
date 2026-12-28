@@ -1,6 +1,6 @@
 {
   "appId": "com.gathermesh.monitormixer",
-  "appName": "WING Monitor Mix",
+  "appName": "WING Monitor Mixer",
   "webDir": "dist/musician",
   "backgroundColor": "#0c0d10",
   "ios": {

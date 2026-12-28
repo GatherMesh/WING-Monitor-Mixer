@@ -1,4 +1,4 @@
-# WING Monitor Mix
+# WING Monitor Mixer
 
 [Website](https://gathermesh-mixer-au.web.app/) · [Try the demo](https://gathermesh-mixer-au.web.app/mixer/#demo) · [Downloads](https://gathermesh-mixer-au.web.app/#downloads) · [Show portal](https://gathermesh-mixer-au.web.app/admin/)
 
@@ -20,7 +20,7 @@ New shows are private to the Google account that creates them. The original stag
 
 ## Join from a link
 
-Use **Copy link** beside a musician in the [show portal](https://gathermesh-mixer-au.web.app/admin/). Tapping that link opens their assigned mix in WING Monitor Mix on a device with app links enabled, or in the [web mixer](https://gathermesh-mixer-au.web.app/mixer/) otherwise. **Copy band link** opens the name picker instead. If two invitations arrive while the first is loading, the latest valid code takes precedence.
+Use **Copy link** beside a musician in the [show portal](https://gathermesh-mixer-au.web.app/admin/). Tapping that link opens their assigned mix in WING Monitor Mixer on a device with app links enabled, or in the [web mixer](https://gathermesh-mixer-au.web.app/mixer/) otherwise. **Copy band link** opens the name picker instead. If two invitations arrive while the first is loading, the latest valid code takes precedence.
 
 For cloud control, pair [WING Bridge](https://gathermesh-mixer-au.web.app/#downloads) on the mixer network with the band code. Each musician opens their **personal** link and taps **Connect via cloud** in the browser or app. Opening a link alone never writes to the desk.
 

@@ -39,7 +39,7 @@ const bridge = {
   }
 };
 const brand =
-  '<a class="brand" href="/"><img src="/mark.svg" alt="" width="38" height="34">WING Monitor Mix</a>';
+  '<a class="brand" href="/"><img src="/mark.svg" alt="" width="38" height="34">WING Monitor Mixer</a>';
 const open = `<a href="/mixer/" class="button small">Open mixer ${icon("arrow")}</a>`;
 const page = (path, title, description, body, schema) => `<!doctype html>
 <html lang="en"><head>
@@ -51,7 +51,7 @@ const page = (path, title, description, body, schema) => `<!doctype html>
 <meta name="theme-color" content="#090a0b">
 <link rel="icon" href="/mark.svg">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="WING Monitor Mix">
+<meta property="og:site_name" content="WING Monitor Mixer">
 <meta property="og:title" content="${title}">
 <meta property="og:description" content="${description}">
 <meta property="og:url" content="${origin + path}">
@@ -90,11 +90,11 @@ export async function buildSite(web) {
       label: ios ? "Get the iOS app" : "Install TestFlight",
       steps: ios
         ? [
-            "Open the download link on your iPhone or iPad and install GatherMesh Mixer."
+            "Open the download link on your iPhone or iPad and install WING Monitor Mixer."
           ]
         : [
             "The beta requires a tester invitation. Install Apple’s TestFlight on your iPhone or iPad to get started.",
-            "Open your GatherMesh Mixer tester invitation, then tap Install. Ask your engineer for an invitation if you don’t have one."
+            "Open your WING Monitor Mixer tester invitation, then tap Install. Ask your engineer for an invitation if you don’t have one."
           ]
     },
     android: {
@@ -107,8 +107,8 @@ export async function buildSite(web) {
       label: android ? "Download for Android" : "Open web mixer",
       steps: [
         android
-          ? "Open the download on your Android device and install GatherMesh Mixer."
-          : "Ask your engineer for the signed GatherMesh Mixer APK or use the web mixer with WING Bridge."
+          ? "Open the download on your Android device and install WING Monitor Mixer."
+          : "Ask your engineer for the signed WING Monitor Mixer APK or use the web mixer with WING Bridge."
       ]
     }
   };
@@ -116,13 +116,13 @@ export async function buildSite(web) {
   for (const [slug, title, description] of [
     [
       "support",
-      "WING Monitor Mix support",
+      "WING Monitor Mixer support",
       "Learn how to join your monitor mix, install the mobile apps and troubleshoot Wi-Fi or cloud control on a Behringer WING."
     ],
     [
       "privacy",
-      "WING Monitor Mix privacy",
-      "How WING Monitor Mix handles personal mix codes, show data, network settings and cloud connections."
+      "WING Monitor Mixer privacy",
+      "How WING Monitor Mixer handles personal mix codes, show data, network settings and cloud connections."
     ]
   ]) {
     const path = "/" + slug;
@@ -152,11 +152,11 @@ export async function buildSite(web) {
       const path = "/download/" + key + "/";
       paths.push(path);
       rows[section] += row(path, platform.icon, name, format);
-      const product = file ? "WING Bridge" : "WING Monitor Mix";
+      const product = file ? "WING Bridge" : "WING Monitor Mixer";
       const title = `${file ? "Download " : ""}${product} for ${name}`;
       const description = file
         ? `Connect a Behringer WING console to your band’s web and mobile mixers with WING Bridge for ${name}. Get the desktop software and pairing instructions.`
-        : `Set up personal monitor mixing on ${name}. Adjust levels, pan, mute and EQ from the stage with WING Monitor Mix for Behringer WING.`;
+        : `Set up personal monitor mixing on ${name}. Adjust levels, pan, mute and EQ from the stage with WING Monitor Mixer for Behringer WING.`;
       const href = file
         ? repo + "/releases/latest/download/" + file
         : platform.href;
@@ -191,11 +191,11 @@ export async function buildSite(web) {
     web + "/index.html",
     page(
       "/",
-      "WING Monitor Mix | Personal monitor mixing for Behringer WING",
+      "WING Monitor Mixer | Personal monitor mixing for Behringer WING",
       "Control your in-ear monitor mix from your phone, tablet or browser. Adjust channels, groups and six-band EQ on a Behringer WING. Try the interactive demo.",
       home,
       {
-        name: "WING Monitor Mix",
+        name: "WING Monitor Mixer",
         operatingSystem: "iOS, iPadOS, Android, Web",
         screenshot: origin + "/assets/mixer.webp"
       }

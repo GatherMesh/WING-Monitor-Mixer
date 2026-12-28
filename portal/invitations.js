@@ -7,7 +7,7 @@ export function bandMessage(origin, stage) {
   const active = stage.mixes.filter(m => m.enabled);
   if (!active.length) throw Error("Enable a mix to share it.");
   return [
-    "WING Monitor Mix · " + (stage.name || "Band monitors"),
+    "WING Monitor Mixer · " + (stage.name || "Band monitors"),
     "iPhone / iPad · " + new URL("/download/ios/", origin).href,
     "Android · " + new URL("/download/android/", origin).href,
     "Tap your personal link to open your mix in the app or browser. The whole-band link lets you pick your name. You can also enter a code while online.",
