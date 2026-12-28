@@ -760,11 +760,11 @@ code {
     background-position:
       center,
       center,
-      12% 35%;
+      15% 35%;
     background-size:
       cover,
       cover,
-      auto 108%;
+      117% auto;
   }
 }
 @media (min-width: 1750px) {

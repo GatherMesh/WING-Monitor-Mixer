@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: mixer-${{ github.ref }}
+  group: mixer-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -30,7 +30,7 @@ jobs:
           BASE: ${{ github.event.before }}
         run: |
           if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]] ||
-             ! git diff --quiet "$BASE" "$GITHUB_SHA" -- bridge public/design/firebase-public.json ios/App/App/Assets.xcassets/AppIcon.appiconset .github/workflows/desktop.yml; then
+             ! git diff --quiet "$BASE" "$GITHUB_SHA" -- bridge public/design/firebase-public.json ios/App/App/Assets.xcassets/AppIcon.appiconset; then
             echo "version=1.0.$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
@@ -46,6 +46,7 @@ jobs:
           ANDROID_APP_URL: ${{ vars.ANDROID_APP_URL }}
       - run: npm test
       - name: Exercise bridge against simulated WING and local Firebase
+        if: github.event_name == 'pull_request' || steps.version.outputs.version != ''
         run: |
           export JAVA_HOME="$JAVA_HOME_21_X64"
           export PATH="$JAVA_HOME/bin:$PATH"
@@ -62,6 +63,7 @@ jobs:
           retention-days: 2
 
   hosting:
+    concurrency: mixer-hosting
     needs: check
     if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
@@ -80,24 +82,37 @@ jobs:
         with:
           name: website
           path: dist/hosting
+      - name: Check that this is still the current website
+        id: current
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/master" --jq .object.sha)" == "$GITHUB_SHA" ]]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          fi
       - run: npm install --global firebase-tools@15.15.0
+        if: steps.current.outputs.deploy == 'true'
       - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
+        if: steps.current.outputs.deploy == 'true'
         with:
           project_id: gathermesh-mixer-au
           workload_identity_provider: projects/936622775130/locations/global/workloadIdentityPools/mixer-releases/providers/github
           service_account: mixer-site-deploy@gathermesh-mixer-au.iam.gserviceaccount.com
-      - run: |
+      - name: Publish website
+        if: steps.current.outputs.deploy == 'true'
+        run: |
           test -s dist/hosting/.well-known/apple-app-site-association
           firebase deploy --only hosting --project gathermesh-mixer-au --non-interactive
 
   desktop:
     needs: check
+    if: github.event_name == 'pull_request' || needs.check.outputs.version != ''
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2025, ubuntu-24.04, macos-15]
+        os: [windows-2025, ubuntu-24.04, macos-latest]
     runs-on: ${{ matrix.os }}
-    environment: ${{ matrix.os == 'macos-15' && needs.check.outputs.version != '' && 'desktop-signing' || 'desktop-build' }}
+    environment: ${{ matrix.os == 'macos-latest' && needs.check.outputs.version != '' && 'desktop-signing' || 'desktop-build' }}
     timeout-minutes: 55
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -163,6 +178,12 @@ jobs:
           unzip -t WING-Bridge-macOS-universal.zip 'WING Bridge.app/Contents/MacOS/*'
           tar -tzf WING-Bridge-Linux-x64.tar.gz wing-bridge
           sha256sum WING-Bridge-* > SHA256SUMS
+          # A slower, older build must never take over the latest download URLs.
+          latest=$(gh release list --limit 1 --exclude-drafts --exclude-pre-releases --json tagName --jq '.[0].tagName // ""')
+          if [[ "$latest" =~ ^desktop-v1[.]0[.]([0-9]+)$ ]] && (( BASH_REMATCH[1] >= GITHUB_RUN_NUMBER )); then
+            echo "Already published $latest"
+            exit 0
+          fi
           gh release create "desktop-v$VERSION" --target "$GITHUB_SHA" --draft --generate-notes \
             --title "WING Bridge $VERSION" WING-Bridge-* SHA256SUMS
           gh release edit "desktop-v$VERSION" --draft=false --latest

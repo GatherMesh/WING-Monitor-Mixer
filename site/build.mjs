@@ -164,7 +164,7 @@ export async function buildSite(web) {
       <a class="back" href="/#downloads">← All downloads</a>
       <div class="devices"><div><p class="eyebrow">${product}</p>
       <h1>${name}</h1><p>${format}</p>
-      <a class="button primary" ${file ? "data-release" : ""} href="${href}">${icon(platform.icon)}${file ? "Download for " + name : platform.label}</a>
+      <a class="button primary" href="${href}">${icon(platform.icon)}${file ? "Download for " + name : platform.label}</a>
       ${file ? `<p class="note">${file}<br><a href="${repo}/releases">GitHub releases</a> · <a href="${repo}/releases/latest/download/SHA256SUMS">Checksums</a></p>` : '<p class="note">No install needed to <a href="/mixer/#demo">try the demo</a>.</p>'}
       </div><div><h2>${file ? "Pair your bridge" : "Join your mix"}</h2>
       ${file ? '<p>Use a computer with internet access on the WING network. Enable OSC on the desk and publish the console IP in the <a href="/admin/">show portal</a>.</p>' : ""}

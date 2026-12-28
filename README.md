@@ -1,12 +1,14 @@
 # WING Monitor Mix
 
+[Website](https://gathermesh-mixer-au.web.app/) · [Try the demo](https://gathermesh-mixer-au.web.app/mixer/#demo) · [Downloads](https://gathermesh-mixer-au.web.app/#downloads) · [Show portal](https://gathermesh-mixer-au.web.app/admin/)
+
 ## Set up a rehearsal
 
 1. Open the [show portal](https://gathermesh-mixer-au.web.app/admin/) and sign in with any Google account. Choose a show from **Show**, or use **New show** to start with five example mixes. Replace the examples with your desk assignments.
 2. Under **Channels**, label the inputs by their WING channel numbers, choose groups and use the arrows to order them. Under **Groups**, set names, colours, icons and visibility. Hiding a group leaves its channels available individually. Hide a channel to remove it from both views.
 3. Under **Mixes**, assign the correct bus and stereo setting. Expand **Sources in this mix** to limit what a particular musician sees. Disable unused mixes.
 4. Under **Network**, enter the private IPv4 address of the WING and the dedicated Wi-Fi name. Share a password only if everyone with a code should know it. The portal does not discover your desk or change its routing.
-5. **Publish changes** saves a revision of the selected show. Use **Copy band link** for a shared name picker, or **Copy link** under one person for direct access. **Copy band message** includes install instructions, the band link and every enabled mix’s name, link and code. Paste it only into a trusted band chat. The [musician page](https://gathermesh-mixer-au.web.app/) needs no login. Show setup is available on the web.
+5. **Publish changes** saves a revision of the selected show. Use **Copy band link** for a shared name picker, or **Copy link** under one person for direct access. **Copy band message** includes install instructions, the band link and every enabled mix’s name, link and code. Paste it only into a trusted band chat. The [musician page](https://gathermesh-mixer-au.web.app/mixer/) needs no login. Show setup is available on the web.
 
 ## Manage multiple shows
 
@@ -18,9 +20,9 @@ New shows are private to the Google account that creates them. The original stag
 
 ## Join from a link
 
-Use **Copy link** beside a musician in the [show portal](https://gathermesh-mixer-au.web.app/admin/). Tapping that link opens their assigned mix in WING Monitor Mix on a device with app links enabled, or in the [web mixer](https://gathermesh-mixer-au.web.app/) otherwise. **Copy band link** opens the name picker instead. If two invitations arrive while the first is loading, the latest valid code takes precedence.
+Use **Copy link** beside a musician in the [show portal](https://gathermesh-mixer-au.web.app/admin/). Tapping that link opens their assigned mix in WING Monitor Mix on a device with app links enabled, or in the [web mixer](https://gathermesh-mixer-au.web.app/mixer/) otherwise. **Copy band link** opens the name picker instead. If two invitations arrive while the first is loading, the latest valid code takes precedence.
 
-For cloud control, pair **WING Bridge.app** on the mixer network with the band code. Each musician opens their **personal** link and taps **Connect via cloud** in the browser or app. Opening a link alone never writes to the desk.
+For cloud control, pair [WING Bridge](https://gathermesh-mixer-au.web.app/#downloads) on the mixer network with the band code. Each musician opens their **personal** link and taps **Connect via cloud** in the browser or app. Opening a link alone never writes to the desk.
 
 ## On the phone
 
@@ -56,7 +58,7 @@ The [WING 3.1 protocol](https://cdn-media.empowertribe.com/2106004e217b8eb2639d9
 
 ## Development and release
 
-Use Node 22.12+ and Yarn. The Quasar entry opens the bundled musician page. Rebuild after editing standalone assets.
+Use Node 22.12+, Yarn Classic and the Firebase CLI. Run the Hosting emulator with `npm run dev`. This preview connects to live Firebase services. Rebuild after editing standalone assets.
 
 ```sh
 yarn install
@@ -67,13 +69,25 @@ npm run typecheck
 npm run build
 ```
 
-`npm run build:mixer` creates `dist/hosting` (musician, admin, privacy and support) and `dist/musician` (musician only). Preview with `python3 -m http.server 4173 --directory dist/hosting --bind 127.0.0.1`. This build uses the live project. For isolated testing start `firebase emulators:start --project demo-gathermesh --only auth,firestore,database`, run `node scripts/build.mjs --emulator`, and serve `dist/test` instead. Use an emulator-only Google account.
+`npm run build` and `npm run build:mixer` generate the website in `dist/hosting` and a musician-only bundle in `dist/musician` for Capacitor and OTA updates. The public site is static HTML generated from `site/` and `portal/`. Firebase rewrites `/join` to the mixer and preserves the invitation fragment. The mixer, invitation and admin pages opt out of indexing. The older Quasar wrapper is available through `npm run dev:quasar` and `npm run build:quasar`.
+
+For isolated testing start `firebase emulators:start --project demo-gathermesh --only auth,firestore,database`, run `node scripts/build.mjs --emulator`, and serve `dist/test` instead. Use an emulator-only Google account.
 
 Run `npm run test:shows` to verify show isolation and shared-stage migration with the Firebase emulators. Deploy the database rules and portal together with `npm run build:mixer && firebase deploy --only database,firestore:rules,hosting`. Reload any open portal tabs after deployment. The first bridge sync upgrades the original routing index automatically. Run `npm run sync:mobile` before native builds. Use JDK 21 and Android SDK 36 with `cd android && ./gradlew bundleRelease assembleRelease`. Sign with the existing upload key stored outside this repository. Open `ios/App/App.xcodeproj` in Xcode to archive and distribute. Increment the build number for subsequent uploads. The application ID on both platforms is `com.gathermesh.monitormixer`.
 
 Before live use, verify with the actual console at low levels. Confirm that connecting makes no writes, moving one send changes only its assigned bus, mute and pan match the desk, group levels maintain relative balance and losing the connection stops control. The automated tests and simulated UDP peer do not establish physical console compatibility.
 
 Invitation URLs use /join with the code in the URL fragment. The hosting build serves app associations for iOS and Android. Add the Google Play signing certificate fingerprint to portal/associations/assetlinks.json when Play App Signing is configured. The existing fingerprint is for the directly signed APK.
+
+### Automated website and desktop releases
+
+[Website and desktop releases](.github/workflows/desktop.yml) runs on pull requests and pushes to `master`. A successful check on `master` deploys only Firebase Hosting. The deployment service account uses GitHub OIDC restricted to this repository, workflow and branch. Firebase rules and native store builds are separate.
+
+Changes to the bridge, desktop icon or Firebase public configuration on `master` also publish WING Bridge. Use **Run workflow** on `master` to request a fresh release without changing the source. The workflow uses the run number as the patch version in `desktop-v1.0.N`. Each OS has a stable filename linked through GitHub’s latest release. All three archives must pass verification before the draft goes live with `SHA256SUMS`. Keep other GitHub releases out of the Latest slot.
+
+The macOS job reads secrets from the `desktop-signing` environment, restricted to the `master` branch. For rotation, replace `MAC_CERTIFICATE_BASE64` with the base64-encoded PKCS#12 export of one Developer ID Application identity and update `MAC_CERTIFICATE_PASSWORD`. For notarization, update `NOTARY_KEY_BASE64` (the base64-encoded App Store Connect .p8), `NOTARY_KEY_ID` and `NOTARY_ISSUER_ID` together. Omit the issuer only for an individual API key. Keep keys outside the repository. The build signs the helper and app with hardened runtime and timestamps, waits for Apple acceptance, staples the ticket and checks Gatekeeper.
+
+Set repository variables `IOS_APP_URL` and `ANDROID_APP_URL` to the public HTTPS store listings when available. The next Hosting build replaces the coming-soon states. The same environment variables work locally. The public download pages are `/download/ios/`, `/download/android/`, `/download/macos/`, `/download/windows/` and `/download/linux/`.
 
 ### Capgo updates
 

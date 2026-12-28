@@ -38,30 +38,3 @@ if (controls) {
     };
   }
 }
-
-// Downloads work as normal direct links without JavaScript. Hide a missing
-// asset before the first release, but keep working if the API is rate limited.
-const download = document.querySelector("[data-release]");
-if (download) {
-  const url = new URL(download.href);
-  const [owner, repository] = url.pathname.slice(1).split("/");
-  fetch(`https://api.github.com/repos/${owner}/${repository}/releases/latest`, {
-    referrerPolicy: "no-referrer"
-  })
-    .then(async response => {
-      if (response.ok) {
-        const release = await response.json();
-        if (
-          release.assets.some(
-            asset => asset.name === url.pathname.split("/").pop()
-          )
-        )
-          return;
-      } else if (response.status !== 404) return;
-      download.nextElementSibling.textContent =
-        "The first download for this platform is pending. Check GitHub for release updates.";
-      download.href = `https://github.com/${owner}/${repository}/releases`;
-      download.textContent = "View releases on GitHub";
-    })
-    .catch(() => {});
-}
