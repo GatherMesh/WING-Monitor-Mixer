@@ -52,12 +52,20 @@ await test("band picker excludes disabled mixes, personal codes and hidden sourc
   assert.throws(() => unseal(second.code, shared, "preset"));
   const origin = "https://example.org";
   assert.equal(joinLink(origin, "ABC234"), origin + "/join#code=ABC-234");
-  const invite = bandMessage(origin, stage);
+  const invite = bandMessage(origin, { ...stage, name: "Main show" });
+  const paragraphs = invite.split("\n\n");
+  assert.match(paragraphs[0], /^iPhone \/ iPad · /);
   for (const m of stage.mixes) {
     assert.equal(invite.includes(joinLink(origin, m.code)), m.enabled);
     assert.equal(invite.includes(displayCode(m.code)), m.enabled);
+    const entry =
+      m.name.trim() +
+      " · " +
+      displayCode(m.code) +
+      "\n" +
+      joinLink(origin, m.code);
+    assert.equal(paragraphs.includes(entry), m.enabled);
   }
-  const paragraphs = invite.split("\n\n");
   assert.deepEqual(paragraphs.slice(-4), [
     "Whole band · " +
       displayCode(stage.bandCode) +

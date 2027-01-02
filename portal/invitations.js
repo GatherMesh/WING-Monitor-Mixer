@@ -16,15 +16,12 @@ export function bandMessage(origin, stage) {
   const active = stage.mixes.filter(m => m.enabled);
   if (!active.length) throw Error("Enable a mix to share it.");
   return [
-    "MonitorPilot · " + (stage.name || "Band monitors"),
     "iPhone / iPad · " + iosStore,
     "Android · " + androidStore,
     "Tap your personal link to open your mix in the app or browser. You can also enter a code while online.",
     ...active.map(
       m =>
         m.name.trim() +
-        " · Bus " +
-        m.number +
         " · " +
         displayCode(m.code) +
         "\n" +
