@@ -57,7 +57,16 @@ await test("band picker excludes disabled mixes, personal codes and hidden sourc
     assert.equal(invite.includes(joinLink(origin, m.code)), m.enabled);
     assert.equal(invite.includes(displayCode(m.code)), m.enabled);
   }
-  assert.ok(invite.includes(joinLink(origin, stage.bandCode)));
+  const paragraphs = invite.split("\n\n");
+  assert.deepEqual(paragraphs.slice(-4), [
+    "Whole band · " +
+      displayCode(stage.bandCode) +
+      "\n" +
+      joinLink(origin, stage.bandCode),
+    "The whole-band link lets you pick your name.",
+    "Keep this message within the band. The links give access to the mixes and any shared Wi-Fi details.",
+    "If the engineer is running MonitorPilot Bridge, use your personal link and tap Connect via cloud. For direct control in the mobile app, join the mixer Wi-Fi in Settings and tap Connect to mixer."
+  ]);
   assert.ok(
     !invite.includes(stage.network.password) &&
       !invite.includes(stage.network.ssid)

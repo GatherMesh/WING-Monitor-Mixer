@@ -88,7 +88,7 @@ Changes to the bridge, desktop icon or Firebase public configuration on `master`
 
 The macOS job reads secrets from the `desktop-signing` environment, restricted to the `master` branch. For rotation, replace `MAC_CERTIFICATE_BASE64` with the base64-encoded PKCS#12 export of one Developer ID Application identity and update `MAC_CERTIFICATE_PASSWORD`. For notarization, update `NOTARY_KEY_BASE64` (the base64-encoded App Store Connect .p8), `NOTARY_KEY_ID` and `NOTARY_ISSUER_ID` together. Omit the issuer only for an individual API key. Keep keys outside the repository. The build signs the helper and app with hardened runtime and timestamps, waits for Apple acceptance, staples the ticket and checks Gatekeeper.
 
-Set repository variables `IOS_APP_URL` and `ANDROID_APP_URL` to the public HTTPS store listings when available. The next Hosting build replaces the coming-soon states. The same environment variables work locally. The public download pages are `/download/ios/`, `/download/android/`, `/download/macos/`, `/download/windows/` and `/download/linux/`.
+The website and band messages share the store URLs in [portal/stores.js](portal/stores.js). The public download pages are `/download/ios/`, `/download/android/`, `/download/macos/`, `/download/windows/` and `/download/linux/`.
 
 ### Capgo updates
 

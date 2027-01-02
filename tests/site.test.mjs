@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { buildSite } from "../site/build.mjs";
+import { iosStore, androidStore } from "../portal/stores.js";
 import hostingConfig from "../firebase.json" with { type: "json" };
 
 await test("public pages, download targets and crawler boundaries", async t => {
@@ -32,9 +33,10 @@ await test("public pages, download targets and crawler boundaries", async t => {
     "/mixer/index.html"
   );
   const workflow = await readFile(".github/workflows/desktop.yml", "utf8");
+  const stores = { ios: iosStore, android: androidStore };
   for (const os of ["ios", "android", "macos", "windows", "linux"]) {
     const path = "/download/" + os + "/";
-    assert.ok(home.includes('href="' + path + '"'));
+    assert.ok(home.includes('href="' + (stores[os] ?? path) + '"'));
     assert.ok(sitemap.includes(path + "</loc>"));
     const html = await read(path + "index.html");
     const metadata = JSON.parse(
@@ -42,11 +44,14 @@ await test("public pages, download targets and crawler boundaries", async t => {
     );
     assert.ok(html.includes('rel="canonical" href="' + metadata.url + '"'));
     assert.equal(metadata.url, "https://monitorpilot.org" + path);
-    if (["ios", "android"].includes(os)) continue;
+    assert.ok(html.includes('href="' + metadata.downloadUrl + '"'));
+    if (stores[os]) {
+      assert.equal(metadata.downloadUrl, stores[os]);
+      continue;
+    }
     const root =
       "https://github.com/GatherMesh/WING-Monitor-Mixer/releases/latest/download/";
     assert.ok(metadata.downloadUrl.startsWith(root));
-    assert.ok(html.includes('href="' + metadata.downloadUrl + '"'));
     assert.ok(workflow.includes(metadata.downloadUrl.slice(root.length)));
   }
 });

@@ -1,6 +1,7 @@
 import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { icon } from "./icons.mjs";
 import { publicOrigin as origin } from "../public/design/origins.js";
+import { iosStore, androidStore } from "../portal/stores.js";
 
 const repo = "https://github.com/GatherMesh/WING-Monitor-Mixer";
 const bridge = {
@@ -70,46 +71,24 @@ ${open}<button id="menu" aria-label="Menu" aria-expanded="false" aria-controls="
 <p>© Queensland Christian Event Collective Pty Ltd. An independent app for the Behringer WING. No affiliation with or endorsement by Behringer.</p></div></footer>
 </body></html>`;
 
-function external(value) {
-  if (!value) return;
-  const url = new URL(value);
-  if (url.protocol !== "https:") throw Error("App links must use HTTPS");
-  return url.href.replaceAll("&", "&amp;");
-}
-
 export async function buildSite(web) {
   await cp("site/assets", web + "/assets", { recursive: true });
-  const ios = external(process.env.IOS_APP_URL);
-  const android = external(process.env.ANDROID_APP_URL);
   const mobile = {
     ios: {
       name: "iPhone and iPad",
       icon: "apple",
-      format: ios ? "iOS and iPadOS" : "App Store · Coming soon",
-      href: ios ?? "https://apps.apple.com/app/testflight/id899247664",
-      label: ios ? "Get the iOS app" : "Install TestFlight",
-      steps: ios
-        ? [
-            "Open the download link on your iPhone or iPad and install MonitorPilot."
-          ]
-        : [
-            "The beta requires a tester invitation. Install Apple’s TestFlight on your iPhone or iPad to get started.",
-            "Open your MonitorPilot tester invitation, then tap Install. Ask your engineer for an invitation if you don’t have one."
-          ]
+      format: "App Store",
+      href: iosStore,
+      label: "Get on the App Store",
+      steps: ["Install MonitorPilot from the App Store on your iPhone or iPad."]
     },
     android: {
       name: "Android",
       icon: "android",
-      format: android
-        ? "Android phones and tablets"
-        : "Google Play · Coming soon",
-      href: android ?? "/mixer/",
-      label: android ? "Download for Android" : "Open web mixer",
-      steps: [
-        android
-          ? "Open the download on your Android device and install MonitorPilot."
-          : "Ask your engineer for the signed MonitorPilot APK or use the web mixer with MonitorPilot Bridge."
-      ]
+      format: "Google Play",
+      href: androidStore,
+      label: "Get on Google Play",
+      steps: ["Install MonitorPilot from Google Play on your Android device."]
     }
   };
   const paths = ["/"];
@@ -151,7 +130,7 @@ export async function buildSite(web) {
       const { name, format, steps, file } = platform;
       const path = "/download/" + key + "/";
       paths.push(path);
-      rows[section] += row(path, platform.icon, name, format);
+      rows[section] += row(platform.href ?? path, platform.icon, name, format);
       const product = file ? "MonitorPilot Bridge" : "MonitorPilot";
       const title = `${file ? "Download " : ""}${product} for ${name}`;
       const description = file
@@ -177,7 +156,7 @@ export async function buildSite(web) {
         page(path, title, description, body, {
           name: product,
           operatingSystem: key === "ios" ? "iOS, iPadOS" : name,
-          ...(file ? { downloadUrl: href } : {})
+          downloadUrl: href
         })
       );
     }

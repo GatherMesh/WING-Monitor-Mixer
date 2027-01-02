@@ -62,10 +62,18 @@ await test("old invitations still open, but the hosted portal shares MonitorPilo
   ]) {
     assert.equal(joinLink(host, "ABC234"), first);
     const message = bandMessage(host, initialStage());
-    assert.ok(message.includes(origin + "/download/ios/"));
-    assert.ok(message.includes(origin + "/download/android/"));
+    assert.ok(
+      message.includes(
+        "https://apps.apple.com/us/app/monitorpilot/id6853025110"
+      )
+    );
+    assert.ok(
+      message.includes(
+        "https://play.google.com/store/apps/details?id=com.gathermesh.monitormixer"
+      )
+    );
     assert.ok(message.includes(origin + "/join#code="));
-    assert.doesNotMatch(message, /gathermesh/);
+    assert.doesNotMatch(message, /https:\/\/gathermesh-mixer-au\./);
   }
 });
 
