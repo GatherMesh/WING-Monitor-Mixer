@@ -93,6 +93,27 @@ const layout = {
   channels: [{ id: 40 }],
   groups: []
 };
+await test("desk silence preserves group balance until the desk changes the send", () => {
+  const group = { id: "vocals", members: [40] };
+  const mixer = new DemoMixerAdapter({ ...layout, groups: [group] });
+  const bus = layout.bus.id;
+  const param = parameters(layout).get("/ch/40/send/3/lvl");
+  mixer.setChannelLevel(bus, 40, -89);
+  mixer.setGroupLevel(bus, group, -6);
+  const snapshot = mixer.read(bus);
+  assert.equal(param.read(snapshot), -144);
+  for (const [reply, expected] of [
+    [-144, -89],
+    [-20, -14]
+  ]) {
+    const next = structuredClone(snapshot);
+    param.apply(next, reply);
+    mixer.restore(bus, next);
+    mixer.setGroupLevel(bus, group, 0);
+    assert.equal(mixer.send(bus, 40).level, expected);
+  }
+});
+
 await test("read the desk first, preserve high master level on mute and write only changed parameters", async () => {
   const writes = [];
   let receive,
@@ -159,4 +180,130 @@ await test("read the desk first, preserve high master level on mute and write on
     parameters({ ...layout, bus: { ...layout.bus, stereo: false } }).size,
     4
   );
+});
+
+await test("direct feedback follows the desk in one poll and preserves active gestures", async t => {
+  t.mock.timers.enable({ apis: ["Date", "setInterval"], now: 100000 });
+  let receive,
+    editing = true;
+  const desk = new Map(),
+    writes = [],
+    updates = [];
+  const transport = {
+    addListener: async (_, fn) => {
+      receive = fn;
+      return { remove: async () => {} };
+    },
+    open: async () => {},
+    close: async () => {},
+    send: async ({ packets }) => {
+      for (const data of packets) {
+        const path = atob(data).split("\0")[0];
+        if (data !== packet(path)) writes.push(data);
+        else receive({ data: response(path, desk.get(path) ?? 0) });
+      }
+    }
+  };
+  const link = await connectWing(
+    layout,
+    new AbortController().signal,
+    assert.fail,
+    next => updates.push(next),
+    transport,
+    () => editing
+  );
+  const state = link.read(new DemoMixerAdapter(layout).read("bus3"));
+  desk.set("/ch/40/send/3/lvl", -8.5);
+  desk.set("/ch/40/send/3/on", 1);
+  desk.set("/ch/40/send/3/pan", 25);
+  desk.set("/bus/3/mute", 1);
+  t.mock.timers.tick(850);
+  t.mock.timers.tick(65);
+  assert.deepEqual(updates, []);
+  link.push({ ...state, master: -4 });
+  editing = false;
+  t.mock.timers.tick(65);
+  t.mock.timers.tick(65);
+  assert.equal(updates.length, 1);
+  assert.equal(updates[0].master, -4);
+  assert.equal(updates[0].muted, true);
+  assert.deepEqual(updates[0].sends[40], {
+    level: -8.5,
+    pan: 25,
+    muted: false
+  });
+  link.push(updates[0]);
+  t.mock.timers.tick(65);
+  assert.deepEqual(writes, [packet("/bus/3/fdr", -4)]);
+  link.close();
+  receive({ data: response("/bus/3/fdr", -15) });
+  t.mock.timers.tick(850);
+  assert.equal(updates.length, 1);
+});
+
+await test("silent Wi-Fi loss closes the socket even without a send error", async t => {
+  t.mock.timers.enable({ apis: ["Date", "setInterval"], now: 100000 });
+  let receive,
+    silent = false;
+  const lost = t.mock.fn();
+  const transport = {
+    addListener: async (_, fn) => {
+      receive = fn;
+      return { remove: async () => {} };
+    },
+    open: async () => {},
+    close: t.mock.fn(async () => {}),
+    send: async ({ packets }) => {
+      for (const data of packets) {
+        const path = atob(data).split("\0")[0];
+        assert.equal(data, packet(path), "No moves may be replayed");
+        if (!silent) receive({ data: response(path, 0) });
+      }
+    }
+  };
+  const link = await connectWing(
+    layout,
+    new AbortController().signal,
+    lost,
+    assert.fail,
+    transport
+  );
+  const state = link.read(new DemoMixerAdapter(layout).read("bus3"));
+  silent = true;
+  for (let i = 0; i < 4; i++) t.mock.timers.tick(850);
+  assert.equal(lost.mock.callCount(), 1);
+  assert.equal(transport.close.mock.callCount(), 1);
+  link.push({ ...state, master: -4 });
+  t.mock.timers.tick(850);
+  assert.equal(lost.mock.callCount(), 1);
+});
+
+await test("a delayed native open cannot close a newer connection after cancellation", async () => {
+  const controller = new AbortController();
+  const opening = Promise.withResolvers();
+  const started = Promise.withResolvers();
+  let closes = 0;
+  const attempt = connectWing(
+    layout,
+    controller.signal,
+    assert.fail,
+    assert.fail,
+    {
+      addListener: async () => ({ remove: async () => {} }),
+      open: () => {
+        started.resolve();
+        return opening.promise;
+      },
+      close: async () => {
+        closes++;
+      },
+      send: assert.fail
+    }
+  );
+  await started.promise;
+  controller.abort();
+  assert.equal(closes, 1);
+  opening.resolve();
+  await assert.rejects(attempt);
+  assert.equal(closes, 1);
 });

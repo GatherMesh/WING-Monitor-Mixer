@@ -65,11 +65,23 @@ pub struct Mix {
 pub struct Peer {
     token: String,
     values: Vec<f64>,
+    pub feedback: bool,
+    revision: u64,
+    offered: Option<Vec<f64>>,
+}
+impl Peer {
+    pub fn has_eq(&self, mix: &Mix) -> bool {
+        self.values.len() > mix.params.mix.len()
+    }
 }
 #[derive(Deserialize)]
 struct Request {
     #[serde(default)]
     eq: bool,
+    #[serde(default)]
+    feedback: bool,
+    #[serde(default)]
+    revision: u64,
     at: i64,
     id: String,
     version: u64,
@@ -77,6 +89,41 @@ struct Request {
     changes: Value,
 }
 impl Mix {
+    pub async fn snapshot(&self, eq: bool) -> Result<Vec<f64>> {
+        let base = self.params.mix.iter().collect::<Vec<_>>();
+        let optional_eq = async {
+            if eq {
+                wing::read_eq(self.desk, &self.params)
+                    .await
+                    .unwrap_or_default()
+            } else {
+                vec![]
+            }
+        };
+        let (mix, extra) = tokio::join!(wing::read(self.desk, &base), optional_eq);
+        let mut values = mix?;
+        values.extend(extra);
+        Ok(values)
+    }
+
+    pub fn feedback(&self, uid: &str, peer: &mut Peer, values: &[f64]) -> Result<Option<String>> {
+        let values = &values[..values.len().min(peer.values.len())];
+        let current = peer.offered.as_ref().unwrap_or(&peer.values);
+        if values == current {
+            return Ok(None);
+        }
+        // Only a request acknowledging this revision can use it for preflight.
+        // A move already in transit still has its original baseline.
+        peer.revision += 1;
+        peer.offered = Some(values.to_vec());
+        let payload = seal(
+            &self.code,
+            &format!("wing-room-v1:feedback:{}:{uid}", self.epoch),
+            &json!({"token":peer.token, "revision":peer.revision, "values":values}),
+        )?;
+        Ok(Some(format!("feedback:{payload}")))
+    }
+
     pub async fn handle(
         &self,
         uid: &str,
@@ -101,25 +148,31 @@ impl Mix {
             "Invalid request"
         );
         let mut response = json!({"id":req.id, "token":token()});
+        let mut peer = peer;
+        if !req.changes.is_null() {
+            let previous = peer.as_mut().context("Read the desk first")?;
+            ensure!(req.token.as_ref() == Some(&previous.token), "Stale token");
+            if req.revision != 0 {
+                ensure!(req.revision == previous.revision, "Desk changed");
+                let values = previous.offered.take().context("Missing feedback")?;
+                ensure!(values.len() == previous.values.len(), "Incomplete feedback");
+                previous.values = values;
+            }
+        }
         let values = if req.changes.is_null() {
-            let base = self.params.mix.iter().collect::<Vec<_>>();
-            let optional_eq = async {
-                if req.eq {
-                    wing::read_eq(self.desk, &self.params)
-                        .await
-                        .unwrap_or_default()
-                } else {
-                    vec![]
-                }
-            };
-            let (mix, eq) = tokio::join!(wing::read(self.desk, &base), optional_eq);
-            let mut values = mix?;
-            values.extend(eq);
+            let values = self.snapshot(req.eq).await?;
             response["values"] = json!(values);
+            response["probe"] = json!(true);
+            response["feedback"] = json!(req.feedback);
             values
+        } else if req.changes == "probe" {
+            let peer = peer.context("Read the desk first")?;
+            // Check the assigned master only. Preserve the last confirmed
+            // positions so an external edit still fails the next preflight.
+            wing::read(self.desk, &[&self.params.mix[0]]).await?;
+            peer.values
         } else {
             let mut peer = peer.context("Read the desk first")?;
-            ensure!(req.token.as_ref() == Some(&peer.token), "Stale token");
             let changes: Vec<(usize, f64)> = serde_json::from_value(req.changes)?;
             ensure!(
                 !changes.is_empty() && changes.len() <= peer.values.len(),
@@ -148,15 +201,14 @@ impl Mix {
             ensure!(
                 changes
                     .iter()
-                    .zip(before)
-                    .all(|(&(i, _), v)| peer.values[i] == v),
+                    .zip(&before)
+                    .all(|(&(i, _), &v)| peer.values[i] == v),
                 "Desk changed"
             );
             let requested: Vec<_> = changes.iter().map(|&(_, v)| v).collect();
             wing::write(self.desk, &params, &requested, expires).await?;
-            let after = wing::read(self.desk, &params).await?;
-            for ((&(i, v), actual), param) in changes.iter().zip(after).zip(params) {
-                ensure!(param.confirmed(v, actual), "Unconfirmed change");
+            let after = wing::confirm(self.desk, &params, &before, &requested, expires).await?;
+            for (&(i, _), actual) in changes.iter().zip(after) {
                 peer.values[i] = actual;
             }
             peer.values
@@ -171,6 +223,9 @@ impl Mix {
             encrypted,
             Peer {
                 values,
+                feedback: req.feedback,
+                revision: 0,
+                offered: None,
                 token: response["token"].as_str().unwrap().into(),
             },
         ))

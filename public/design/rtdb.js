@@ -76,6 +76,7 @@ export function joinRTDB(db, room, uid, signal, lost) {
       online = false,
       epoch,
       pending,
+      feedback,
       offset = 0;
     const stops = [];
     let timer = setTimeout(fail, 8000);
@@ -134,6 +135,9 @@ export function joinRTDB(db, room, uid, signal, lost) {
                 epoch,
                 uid,
                 now: () => Date.now() + offset,
+                onFeedback(listener) {
+                  feedback = listener;
+                },
                 exchange,
                 close
               });
@@ -147,9 +151,17 @@ export function joinRTDB(db, room, uid, signal, lost) {
                     joined();
                     return;
                   }
+                  const payload = s.val();
+                  // A desk update can arrive while a command is in flight.
+                  // It must never consume the command's reply or timeout.
+                  if (
+                    typeof payload === "string" &&
+                    payload.startsWith("feedback:")
+                  )
+                    return feedback?.(payload.slice("feedback:".length));
                   if (!pending || !s.exists()) return;
                   clearTimeout(timer);
-                  pending.resolve(s.val());
+                  pending.resolve(payload);
                   pending = null;
                 },
                 fail

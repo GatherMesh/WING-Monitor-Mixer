@@ -16,7 +16,7 @@ impl Parameter {
     pub fn accepts(&self, v: f64) -> bool {
         (self.min..=self.max).contains(&v) && (self.max != 1. || v.fract() == 0.)
     }
-    pub fn confirmed(&self, target: f64, actual: f64) -> bool {
+    fn confirmed(&self, target: f64, actual: f64) -> bool {
         // Frequency and Q use logarithmic steps on the console.
         let tolerance = if self.max == 20000. {
             target * 0.005
@@ -185,6 +185,37 @@ pub async fn read(desk: SocketAddr, params: &[&Parameter]) -> Result<Vec<f64>> {
     }
     Ok(values)
 }
+// The WING may answer a query before it has applied the preceding UDP write.
+// Allow a short settling period only for values still at their preflight
+// positions. Never resend the write or extend the original command deadline.
+pub async fn confirm(
+    desk: SocketAddr,
+    params: &[&Parameter],
+    before: &[f64],
+    targets: &[f64],
+    expires: Instant,
+) -> Result<Vec<f64>> {
+    let mut delays = [30, 80].into_iter();
+    loop {
+        let actual = timeout_at(expires, read(desk, params))
+            .await
+            .context("Expired")??;
+        let mut stale = false;
+        for (i, param) in params.iter().enumerate() {
+            if !param.confirmed(targets[i], actual[i]) {
+                ensure!(actual[i] == before[i], "Unconfirmed change");
+                stale = true;
+            }
+        }
+        if !stale {
+            return Ok(actual);
+        }
+        let delay = Duration::from_millis(delays.next().context("Unconfirmed change")?);
+        ensure!(Instant::now() + delay < expires, "Expired");
+        tokio::time::sleep(delay).await;
+    }
+}
+
 pub async fn write(
     desk: SocketAddr,
     params: &[&Parameter],

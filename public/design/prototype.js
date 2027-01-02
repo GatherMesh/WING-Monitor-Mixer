@@ -1,3 +1,4 @@
+import { MixHistory } from "./undo.js";
 import { source, canPan } from "./sources.js";
 import {
   balancePeers,
@@ -13,8 +14,7 @@ let mixer = new DemoMixerAdapter(),
 let session = null,
   unsubscribe,
   joining = null,
-  live = null,
-  connecting = false;
+  live = null;
 import {
   onSnapshot,
   getDocFromServer,
@@ -38,14 +38,29 @@ import { checkAndApplyUpdate } from "./updates.js";
 import { invitationCode, listenForInvitations } from "./deep-links.js";
 import { checkedEQ } from "./eq.js";
 import { editEQ } from "./eq-editor.js";
+import { mixerConnection } from "./connection.js";
+import { saveMix, savedMix } from "./last-mix.js";
 import { connectWing } from "./wing.js";
-import { connectRoom } from "./room.js";
+import { cloudDrags, connectRoom } from "./room.js";
 import { musicianTransport } from "./rtdb.js";
 const openRoom =
   MIXER_EMULATOR || WING_DATABASE_URL
     ? musicianTransport(app.options, WING_DATABASE_URL, MIXER_EMULATOR)
     : null;
-const cloudGestures = new Set();
+const historyStack = new MixHistory();
+const cloudGestures = cloudDrags(
+  () => mixer.read(busId),
+  state => {
+    mixer.restore(busId, state);
+    historyStack.cancel();
+    updateUndo();
+    render();
+    if ($("#pan-dialog").open) showPan(panTarget);
+    live?.resume();
+    toast("Drag cancelled. No changes sent.");
+  },
+  writeLive
+);
 const native = Capacitor.isNativePlatform();
 document.documentElement.classList.toggle(
   "android",
@@ -74,7 +89,6 @@ let groups = defaultGroups,
   layer = "mca",
   spill = null,
   locked = false,
-  undo = null,
   panTarget = null,
   toastTimer;
 function toast(message) {
@@ -90,9 +104,28 @@ function openDialog(selector) {
   $$("dialog[open]").forEach(dialog => dialog.close());
   $(selector).showModal();
 }
+function updateUndo() {
+  const count = historyStack.count;
+  const button = $("#undo");
+  button.disabled = locked || !count || !!$("[data-slider-active]");
+  button.title = count
+    ? `Undo last change (${count} available)`
+    : "Undo last change";
+  button.setAttribute("aria-label", button.title);
+  button.querySelector(".phone").textContent =
+    count > 1 ? `Undo ${count}` : "Undo";
+}
 function remember() {
-  undo = { busId, state: mixer.read(busId) };
-  $("#undo").disabled = false;
+  historyStack.begin(mixer, busId);
+}
+function finishEdit() {
+  if (cloudGestures.active || $("[data-slider-active]")) return;
+  historyStack.finish(mixer, busId);
+  updateUndo();
+}
+function clearUndo() {
+  historyStack.clear();
+  updateUndo();
 }
 function bus() {
   return buses.find(item => item.id === busId);
@@ -170,6 +203,7 @@ function toggleMute(item) {
   else if (item.kind === "channel")
     mixer.setChannelMuted(busId, item.channel, !control.muted);
   else mixer.setGroupMuted(busId, item.group, !control.muted);
+  finishEdit();
   writeLive();
   render();
   $(`[data-mute="${CSS.escape(item.key)}"]`).focus({ preventScroll: true });
@@ -271,12 +305,14 @@ function bindFader(input, item, faders) {
   const rail = area.querySelector(".rail");
   const cap = rail.querySelector(".cap");
   const output = area.nextElementSibling;
-  function set(requested) {
-    const value = setLevel(item, requested);
+  function display(value) {
     input.value = value;
     input.setAttribute("aria-valuetext", `${db(value)} dB`);
     output.textContent = db(value);
     cap.style.top = interpolate(scale, value, 0) + "%";
+  }
+  function set(requested) {
+    display(setLevel(item, requested));
   }
   if (item.kind !== "master") faders.push({ item, set });
   function startBalance() {
@@ -319,22 +355,48 @@ function bindFader(input, item, faders) {
     position: value => interpolate(scale, value, 0),
     valueAt: position => Math.round(interpolate(scale, position, 1) * 2) / 2
   });
+  // Desk feedback updates the existing strip, preserving focus and scrolling.
+  const strip = area.closest(".strip");
+  const mute = strip.querySelector(".mute");
+  const panButton = strip.querySelector(".pan-button");
+  return state => {
+    const { level, muted, pan } = readControl(item, state);
+    if (input.valueAsNumber !== level) display(level);
+    if (strip.classList.contains("is-muted") !== muted) {
+      strip.classList.toggle("is-muted", muted);
+      mute.setAttribute("aria-pressed", muted);
+      mute.querySelector("span").textContent = muted ? "Muted" : "Mute";
+    }
+    if (pannable(item) && Number(panButton.value) !== pan)
+      updatePanButton(item, pan);
+  };
 }
 
 const defaultPanSpeed = 0.25;
-const speeds = { volume: 0.25, pan: defaultPanSpeed };
+// Check both dimensions so a phone stays at quarter speed in landscape.
+const largeScreen = matchMedia("(min-width: 600px) and (min-height: 600px)");
+const speeds = {};
 for (const picker of $$("[data-speed]")) {
   const kind = picker.dataset.speed;
   const key = "gather-drag-" + kind;
+  let custom;
   try {
     const saved = Number(localStorage.getItem(key));
-    if ([0.25, 0.5, 0.75, 1].includes(saved)) speeds[kind] = saved;
+    if ([0.25, 0.5, 0.75, 1].includes(saved)) custom = saved;
   } catch {
     // The controls also work without persistent storage.
   }
-  picker.value = String(speeds[kind]);
+  function updateSpeed() {
+    const fallback =
+      kind === "pan" ? defaultPanSpeed : largeScreen.matches ? 0.75 : 0.25;
+    speeds[kind] = custom ?? fallback;
+    picker.value = String(speeds[kind]);
+  }
+  updateSpeed();
+  if (kind === "volume") largeScreen.addEventListener("change", updateSpeed);
   picker.addEventListener("change", () => {
-    speeds[kind] = Number(picker.value);
+    custom = Number(picker.value);
+    updateSpeed();
     try {
       localStorage.setItem(key, picker.value);
     } catch {
@@ -362,8 +424,18 @@ function bindSlider(
       if (!suppressClick || !event.detail) open();
     });
   } else {
-    input.addEventListener("keydown", rememberSliderKey);
-    input.addEventListener("input", () => update(Number(input.value)));
+    let repeating = false;
+    input.addEventListener("keydown", event => {
+      repeating = event.repeat;
+    });
+    input.addEventListener("keyup", () => {
+      repeating = false;
+    });
+    input.addEventListener("input", () => {
+      if (!repeating) remember();
+      update(Number(input.value));
+      finishEdit();
+    });
   }
 
   area.addEventListener("pointerdown", event => {
@@ -394,6 +466,7 @@ function bindSlider(
       across: event[cross],
       origin: vertical ? rect.top : rect.left,
       length,
+      speed: speeds[kind],
       position: position(Number(input.value)),
       value: Number(input.value),
       dragging: false,
@@ -404,9 +477,10 @@ function bindSlider(
         if (area.isConnected && !locked) gesture.balance = hold();
       }, 500);
     }
-    if (live?.cloud) cloudGestures.add(event.pointerId);
+    if (live?.cloud) cloudGestures.begin(event.pointerId);
     area.setPointerCapture(event.pointerId);
     area.toggleAttribute("data-slider-active", true);
+    updateUndo();
     input.focus({ preventScroll: true });
   });
 
@@ -426,7 +500,7 @@ function bindSlider(
     gesture.dragging = true;
     lastTap = null;
     const next =
-      gesture.position + (100 * delta * speeds[kind]) / gesture.length;
+      gesture.position + (100 * delta * gesture.speed) / gesture.length;
     change(gesture.balance ? gesture.balance.valueAt(next) : valueAt(next));
   }
   function tap(event) {
@@ -434,13 +508,14 @@ function bindSlider(
     // Keep the undo snapshot from before the first tap on the track.
     if (
       lastTap &&
-      lastTap.undo === undo &&
+      lastTap.undo === historyStack.last &&
       lastTap.target === panTarget &&
       lastTap.type === event.pointerType &&
       event.timeStamp - lastTap.time <= 350 &&
       Math.hypot(event.clientX - lastTap.x, event.clientY - lastTap.y) <= 24
     ) {
       gesture.changed = lastTap.changed;
+      if (lastTap.changed) historyStack.begin(mixer, busId, true);
       change(0);
       lastTap = null;
       return;
@@ -456,7 +531,7 @@ function bindSlider(
       type: event.pointerType,
       time: event.timeStamp,
       changed: gesture.changed,
-      undo
+      undo: historyStack.last
     };
   }
   area.addEventListener("pointermove", event => {
@@ -480,29 +555,23 @@ function bindSlider(
       tap(event);
     else lastTap = null;
     finish();
-    if (cloudGestures.delete(event.pointerId)) writeLive();
+    cloudGestures.finish(event.pointerId);
+    finishEdit();
   });
   function cancel(event) {
     if (gesture?.id !== event.pointerId) return;
     const changed = gesture.changed;
     finish();
     lastTap = null;
-    if (cloudGestures.delete(event.pointerId) && changed)
-      disconnect("Gesture cancelled. Reconnect to read the desk.");
+    cloudGestures.finish(event.pointerId, changed);
+    finishEdit();
   }
   area.addEventListener("pointercancel", cancel);
   area.addEventListener("lostpointercapture", cancel);
 }
 
-function rememberSliderKey(event) {
-  if (
-    !event.repeat &&
-    /^(Arrow(Up|Down|Left|Right)|Home|End|PageUp|PageDown)$/.test(event.key)
-  )
-    remember();
-}
-
 const bank = $("#channel-bank");
+let refreshStrips;
 function render() {
   const scroll = bank.scrollLeft;
   const items = descriptors(),
@@ -523,11 +592,13 @@ function render() {
     `${icon(master.icon)}<strong>${escape(bus().name)}</strong><span><small class="mode">${mode()} · </small>Bus ${escape(bus().number)}</span>${icon("chevron")}`;
   $("#select-bus").setAttribute(
     "aria-label",
-    `Select mixbus, ${bus().name}, bus ${bus().number}`
+    `Select mixbus, ${bus().name}, bus ${bus().number}, ${mode()}`
   );
   const all = [...items, master];
   const faders = [];
-  $$(".fader").forEach((input, index) => bindFader(input, all[index], faders));
+  refreshStrips = $$(".fader").map((input, index) =>
+    bindFader(input, all[index], faders)
+  );
   $$("[data-pan]").forEach((button, index) => {
     if (!button.disabled) bindPan(button, all[index]);
   });
@@ -634,21 +705,21 @@ function showBuses() {
   $$("[data-bus]").forEach(button =>
     button.addEventListener("click", () => {
       busId = button.dataset.bus;
-      undo = null;
-      $("#undo").disabled = true;
+      clearUndo();
       $("#bus-dialog").close();
       render();
     })
   );
   openDialog("#bus-dialog");
 }
+let refreshEQ;
 function showEQ() {
   if (locked) return;
   if (live && !live.eq)
     return toast(
       "EQ unavailable. Check the STD bus EQ model and bridge version."
     );
-  editEQ({
+  refreshEQ = editEQ({
     bus: bus(),
     eq: mixer.read(busId).eq,
     live: !!live,
@@ -657,6 +728,7 @@ function showEQ() {
         return toast("EQ changed. Reopen it to check the settings.");
       remember();
       mixer.setMasterEQ(busId, eq);
+      finishEdit();
       writeLive();
       render();
     }
@@ -711,6 +783,7 @@ bindPan($("#pan-range"));
 $("#pan-centre").addEventListener("click", () => {
   remember();
   setPan(panTarget, 0);
+  finishEdit();
   writeLive();
   showPan(panTarget);
 });
@@ -733,6 +806,7 @@ $$("dialog").forEach(dialog =>
   dialog.addEventListener("click", event => {
     const r = dialog.getBoundingClientRect();
     if (
+      dialog.id !== "link-dialog" &&
       event.target === dialog &&
       (event.clientX < r.left ||
         event.clientX > r.right ||
@@ -745,7 +819,7 @@ $$("dialog").forEach(dialog =>
 $("#lock").addEventListener("click", () => {
   if (native) Haptics.selectionChanged().catch(() => {});
   locked = !locked;
-  $("#undo").disabled = locked || !undo;
+  updateUndo();
   $("#app").classList.toggle("locked", locked);
   $("#lock").setAttribute("aria-pressed", locked);
   $("#lock").setAttribute(
@@ -776,13 +850,14 @@ $("#meter-opacity").addEventListener("input", event => {
   $("#opacity-value").textContent = Number(event.target.value).toFixed(2);
 });
 $("#undo").addEventListener("click", () => {
-  if (!undo || undo.busId !== busId || locked) return;
-  mixer.restore(busId, undo.state);
+  if (locked || !historyStack.undo(mixer, busId)) return;
+  updateUndo();
   writeLive();
-  undo = null;
-  $("#undo").disabled = true;
   render();
-  toast("Last change undone");
+  const remaining = historyStack.count;
+  toast(
+    remaining ? `Undone · ${remaining} more available` : "Last change undone"
+  );
 });
 $("#reset-mix").addEventListener("click", () => {
   if (locked) return toast("Unlock faders to reset the mix");
@@ -791,35 +866,35 @@ $("#reset-mix").addEventListener("click", () => {
 $("#confirm-reset").addEventListener("click", () => {
   remember();
   mixer.reset(busId);
+  finishEdit();
   render();
   $("#reset-dialog").close();
 });
 function mode() {
-  return live?.cloud ? "Cloud" : live ? "Live" : session ? "Plan" : "Demo";
+  return live?.cloud ? "Cloud" : live ? "Live" : session ? "Offline" : "Demo";
 }
-function clearUndo() {
-  undo = null;
-  $("#undo").disabled = true;
-}
-function connectionButtons(disabled) {
-  for (const button of $$("#connect, #cloud-connect, #cloud-refresh"))
-    button.disabled = disabled;
-}
-function stopLive() {
+function clearLiveControls() {
   $("#eq-dialog").close();
+  $("#pan-dialog").close();
   cloudGestures.clear();
-  live?.close();
   live = null;
-  if (connecting) {
-    connecting.abort();
-    connecting = false;
-  }
   $("#app").classList.remove("live");
-  connectionButtons(false);
   $("#reset-mix").disabled = false;
 }
+function stopLive() {
+  connection.stop();
+  $("#link-dialog").close();
+  clearLiveControls();
+}
+function updateMode() {
+  $("#connection").textContent = mode();
+  $("#connection").setAttribute("aria-label", mode() + " · Connection");
+  $("#app").classList.toggle("live", !!live);
+  $("#reset-mix").disabled = !!live;
+  render();
+}
 function writeLive() {
-  if (live && !cloudGestures.size) live.push(mixer.read(busId));
+  if (live && !cloudGestures.active) live.push(mixer.read(busId));
 }
 function applyLayout(next, refresh = false) {
   stopLive();
@@ -845,12 +920,13 @@ function applyLayout(next, refresh = false) {
     ? "Session and connection"
     : "Practice mixer";
   $("#connection").textContent = mode();
-  $("#connection").setAttribute("aria-label", "Connection");
+  $("#connection").setAttribute("aria-label", mode() + " · Connection");
   $("#demo-settings").textContent = "Session & connection";
   $("#network-password").textContent = "";
   pendingBand = null;
   $("#band-choices").replaceChildren();
   $("#join-code").value = "";
+  $("#forget-saved").hidden = true;
   $$("dialog[open]").forEach(d => d.close());
   setLayer(groups.length ? (refresh ? layer : "mca") : "mix");
 }
@@ -870,6 +946,11 @@ function restoreVisible(saved) {
       const src = saved[key][id];
       if (!src) continue;
       t.level = value(src.level, key === "groups" ? 6 : 10);
+      if (key === "sends") {
+        delete t.belowFloor;
+        if (t.level === -90 && src.belowFloor > 0)
+          t.belowFloor = value(src.belowFloor, 96);
+      }
       t.pan = pan(src.pan);
       t.muted = src.muted === true;
     }
@@ -897,6 +978,9 @@ function leave() {
   unsubscribe = null;
   stopLive();
   session = null;
+  rememberMix();
+  $("#forget-saved").hidden = true;
+  $("#join-code").value = "";
   $("#network-password").textContent = "";
   $("#network-ssid").textContent = "";
   $("#network-ip").textContent = "";
@@ -907,6 +991,15 @@ function leave() {
     localStorage.removeItem("last-layout");
   } catch {}
   joinScreen();
+}
+function rememberMix(route = null) {
+  void saveMix(session, route).catch(() => {
+    toast(
+      session
+        ? "Couldn’t remember the mix on this device."
+        : "Couldn’t clear the saved mix."
+    );
+  });
 }
 function joinError(message) {
   $("#join-error").textContent = message;
@@ -932,7 +1025,7 @@ $("#other-code").onclick = () => {
   joinScreen();
 };
 $("#band-back").onclick = () => $("#join-dialog").close();
-function enterMix(code, layout, band, offline) {
+function enterMix(code, layout, band, offline, saved) {
   applyLayout({
     code,
     layout,
@@ -940,7 +1033,12 @@ function enterMix(code, layout, band, offline) {
     access: layout.preset ?? presetAccess(code)
   });
   watch(code);
-  if ((native || (openRoom && !band)) && layout.network.ip) showConnection();
+  if (!saved) rememberMix();
+  if (layout.network.ip) {
+    if (saved?.route === "wifi" && native) connect(false);
+    else if (saved?.route === "cloud" && openRoom && !band) connect(true);
+    else if (native || (openRoom && !band)) showConnection();
+  }
   if (offline) toast("Offline · using the last saved layout");
 }
 function chooseMix(code, band, offline = false) {
@@ -1034,7 +1132,9 @@ function timeout(promise) {
     })
   ]).finally(() => clearTimeout(timer));
 }
+let restoreTimer;
 function resetJoin() {
+  clearTimeout(restoreTimer);
   joining = null;
   $("#join-submit").disabled = false;
   $("#join-submit").textContent = "Join mix";
@@ -1043,30 +1143,37 @@ $("#join-form").onsubmit = event => {
   event.preventDefault();
   void join(normalize($("#join-code").value));
 };
-async function join(code) {
+$("#forget-saved").onclick = leave;
+$("#join-code").addEventListener("input", resetJoin);
+async function join(code, saved) {
   if (!validCode(code))
     return joinError("Enter your 6-character code, like AAA-AAA.");
   if (joining?.code === code) return;
-  $("#join-code").value = displayCode(code);
+  clearTimeout(restoreTimer);
+  $("#join-code").value = saved ? "" : displayCode(code);
   const attempt = { code };
   joining = attempt;
   const current = () =>
     joining === attempt &&
     $("#join-dialog").open &&
-    code === normalize($("#join-code").value);
+    (saved
+      ? !$("#join-code").value
+      : code === normalize($("#join-code").value));
   $("#join-error").hidden = true;
   $("#join-submit").disabled = true;
-  $("#join-submit").textContent = "Joining…";
+  $("#join-submit").textContent = saved ? "Rejoining last mix…" : "Joining…";
   try {
     let layout,
       offline = false;
     try {
       const snapshot = await timeout(getDocFromServer(sessionRef(code)));
       if (!current()) return;
-      if (!snapshot.exists())
+      if (!snapshot.exists()) {
+        if (saved) leave();
         return joinError(
           "Code not found. Check the code or ask your engineer."
         );
+      }
       layout = unseal(code, snapshot.data().payload);
     } catch {
       if (!current()) return;
@@ -1075,10 +1182,20 @@ async function join(code) {
       layout = unseal(code, cache.payload);
       offline = true;
     }
-    if (layout.layouts) chooseMix(code, layout, offline);
-    else enterMix(code, layout, null, offline);
+    if (layout.layouts) {
+      const selected =
+        saved && layout.layouts.find(mix => mix.preset?.id === saved.id);
+      if (selected) enterMix(code, selected, layout, offline, saved);
+      else chooseMix(code, layout, offline);
+    } else enterMix(code, layout, null, offline, saved);
   } catch {
-    if (current())
+    if (current() && saved) {
+      resetJoin();
+      joinError(
+        "Can’t reach the saved mix. Retrying in 10s, or enter another code."
+      );
+      restoreTimer = setTimeout(() => void join(code, saved), 10000);
+    } else if (current())
       joinError(
         "Unable to join. Check your internet connection and code, then retry."
       );
@@ -1100,7 +1217,7 @@ function showConnection() {
         ? live.cloud
           ? "Cloud control"
           : "Connected locally"
-        : "Editing a preset")
+        : "Offline · edits stay on this device")
     : "Practice mode · no mixer connected";
   if (session) {
     $("#network-ssid").textContent = network.ssid || "Not specified";
@@ -1116,8 +1233,8 @@ function showConnection() {
       : "Connect via cloud";
     $("#cloud-refresh").hidden = !live?.cloud;
     $("#cloud-note").textContent = live?.cloud
-      ? "Changes go to the desk on release. Refresh to see changes made by others."
-      : "Requires an online bridge. Reads the desk and replaces unsaved edits. No meters or automatic updates.";
+      ? "Desk changes appear automatically. Your drags go to the desk on release."
+      : "Requires an online bridge. Connecting replaces unsaved edits with current desk settings. No meter streaming.";
     $("#connect").textContent = live ? "Disconnect" : "Connect to mixer";
     $("#instructions").textContent = live
       ? "Controls now adjust the desk."
@@ -1151,99 +1268,99 @@ $("#copy-password").onclick = async () => {
 };
 function disconnect(message) {
   stopLive();
+  if (session) rememberMix();
   clearUndo();
-  $("#connection").textContent = mode();
-  $("#app").classList.remove("live");
-  render();
+  updateMode();
   if ($("#connection-dialog").open) showConnection();
   if (message) toast(message);
 }
-let refreshTimer;
-function refreshWhenIdle() {
-  clearTimeout(refreshTimer);
-  if (!live) return;
-  if ($("[data-slider-active],#pan-dialog[open]"))
-    refreshTimer = setTimeout(refreshWhenIdle, 150);
-  else render();
+const linkDialog = $("#link-dialog");
+const connection = mixerConnection({
+  open(active, cloud, signal, lost) {
+    const editing = () => cloudGestures.active || !!$("[data-slider-active]");
+    function onchange(state) {
+      if (signal.aborted || !live) return;
+      mixer.restore(busId, state);
+      clearUndo();
+      for (const refresh of refreshStrips) refresh(state);
+      $("#master-eq").classList.toggle("enabled", live.eq && state.eq.on);
+      if ($("#pan-dialog").open) showPan(panTarget);
+      if ($("#eq-dialog").open) refreshEQ(state.eq);
+    }
+    return cloud
+      ? connectRoom(active, signal, lost, openRoom, onchange, editing)
+      : connectWing(active.layout, signal, lost, onchange, undefined, editing);
+  },
+  pending(cloud, phase, delay) {
+    if (live) {
+      clearLiveControls();
+      clearUndo();
+      updateMode();
+    }
+    const first = phase === "connecting";
+    const waiting = phase === "offline";
+    linkDialog.classList.toggle("offline", !first);
+    $("#link-route").textContent =
+      bus().name + " · Bus " + bus().number + (cloud ? " · Cloud" : " · Wi-Fi");
+    $("#link-title").textContent = first
+      ? "Connecting to mixer…"
+      : "Mixer offline";
+    const check = cloud
+      ? "Check the bridge and internet."
+      : "Check mixer Wi-Fi and OSC.";
+    $("#link-detail").textContent = waiting
+      ? check + " Retrying in " + delay / 1000 + "s."
+      : first
+        ? "Reading current levels…"
+        : phase === "paused"
+          ? "Connection paused."
+          : "Reconnecting…";
+    $("#link-stop").textContent = first ? "Cancel" : "Stop retrying";
+    $("#link-retry").hidden = !waiting;
+    if (!linkDialog.open) openDialog("#link-dialog");
+  },
+  ready(desk) {
+    // Start from a fresh mix, never from unsent edits or a previous socket.
+    const fresh = new DemoMixerAdapter(session.layout);
+    const state = desk.read(fresh.read(busId));
+    fresh.restore(busId, state);
+    mixer = fresh;
+    live = desk;
+    rememberMix(desk.cloud ? "cloud" : "wifi");
+    clearUndo();
+    updateMode();
+    linkDialog.close();
+    toast("Connected · Bus " + bus().number);
+  }
+});
+function connect(cloud) {
+  if (live) return disconnect();
+  if (session && !connection.active) void connection.start(session, cloud);
 }
 $("#connect").onclick = () => connect(false);
 $("#cloud-connect").onclick = () => connect(true);
 $("#cloud-refresh").onclick = () => {
-  if (!live?.cloud || connecting) return;
-  stopLive();
-  clearUndo();
-  $("#connection").textContent = mode();
-  render();
-  showConnection();
-  void connect(true);
+  if (live?.cloud) void connection.start(session, true);
 };
-async function connect(cloud) {
-  if (live) return disconnect();
-  if (connecting || !session) return;
-  const attempt = new AbortController();
-  connecting = attempt;
-  connectionButtons(true);
-  const button = cloud ? $("#cloud-connect") : $("#connect");
-  button.textContent = "Reading desk…";
-  try {
-    const desk = cloud
-      ? await connectRoom(
-          session,
-          attempt.signal,
-          () =>
-            disconnect(
-              "Cloud update unconfirmed. Reconnect to check the desk."
-            ),
-          openRoom
-        )
-      : await connectWing(
-          session.layout,
-          attempt.signal,
-          () => disconnect("Desk offline. Changes are local."),
-          state => {
-            if (!live) return;
-            mixer.restore(busId, state);
-            clearUndo();
-            refreshWhenIdle();
-          }
-        );
-    if (attempt.signal.aborted) {
-      desk.close();
-      return;
-    }
-    connecting = false;
-    live = desk;
-    clearUndo();
-    mixer.reset(busId);
-    mixer.restore(busId, desk.read(mixer.read(busId)));
-    $("#app").classList.add("live");
-    connectionButtons(false);
-    $("#connection").textContent = mode();
-    $("#reset-mix").disabled = true;
-    $("#connection-dialog").close();
-    render();
-    toast("Connected · Bus " + bus().number);
-  } catch {
-    if (attempt.signal.aborted) return;
-    stopLive();
-    if (cloud) {
-      button.textContent = "Retry cloud connection";
-      $("#cloud-note").textContent =
-        "No confirmed reply. Check the bridge, internet connection and room capacity.";
-      return;
-    }
-    $("#connect").textContent = "Retry connection";
-    $("#instructions").textContent =
-      "No complete reply. Check Wi-Fi, mixer IP, local network permission and OSC port 2223.";
-  }
+$("#link-retry").onclick = () => void connection.retry();
+$("#link-stop").onclick = () => disconnect();
+linkDialog.addEventListener("close", () => {
+  if (!linkDialog.open && !live && connection.active) disconnect();
+});
+let background = false;
+function syncVisibility() {
+  void connection.suspend(background || document.hidden);
 }
-$("#connection-dialog").addEventListener("close", () => {
-  if (connecting) stopLive();
-});
-document.addEventListener("visibilitychange", () => {
-  if (document.hidden && (live || connecting))
-    disconnect("Reconnect to control the desk.");
-});
+if (native)
+  void App.addListener("appStateChange", ({ isActive }) => {
+    background = !isActive;
+    syncVisibility();
+  });
+syncVisibility();
+document.addEventListener("visibilitychange", syncVisibility);
+window.addEventListener("pagehide", () => connection.suspend(true));
+window.addEventListener("pageshow", syncVisibility);
+window.addEventListener("online", () => void connection.retry());
 if (native && Capacitor.getPlatform() === "android")
   void App.addListener("backButton", () => {
     const d = $("dialog[open]");
@@ -1307,7 +1424,11 @@ async function preset(save) {
       if (active !== session || live || locked || !$("#preset-dialog").open)
         return;
       remember();
-      restoreVisible(saved);
+      try {
+        restoreVisible(saved);
+      } finally {
+        finishEdit();
+      }
       render();
     }
     out.textContent = save ? "Preset saved" : "Preset loaded";
@@ -1350,9 +1471,27 @@ $("#share").onclick = async () => {
   }
 };
 joinScreen();
+let hasInvitation = false;
+async function restoreMix() {
+  if (hasInvitation) return;
+  const saved = await savedMix().catch(() => null);
+  if (
+    !saved ||
+    hasInvitation ||
+    session ||
+    joining ||
+    !$("#join-dialog").open ||
+    $("#join-code").value
+  )
+    return;
+  $("#forget-saved").hidden = false;
+  await join(saved.code, saved);
+}
 function followLink(url) {
   const code = invitationCode(url, native ? undefined : location.origin);
   if (code === null) return;
+  hasInvitation = true;
+  clearTimeout(restoreTimer);
   if (!native)
     history.replaceState(
       null,
@@ -1367,21 +1506,26 @@ function followLink(url) {
   )
     return;
   if (session?.code === code && !session.band) {
-    if (!live && !connecting) showConnection();
+    if (!connection.active) showConnection();
     return;
   }
-  if (live || connecting) disconnect();
+  if (connection.active) disconnect();
   joinScreen();
   void join(code);
 }
 if (native) {
   void enableUpdates().catch(() => toast("App updates unavailable."));
-  void listenForInvitations(App, followLink).catch(() => {
-    toast("Could not open the invitation. Enter your code to join.");
-  });
+  void listenForInvitations(App, followLink)
+    .then(restoreMix)
+    .catch(() => {
+      toast("Could not open the invitation. Enter your code to join.");
+    });
 } else {
   if (location.hash === "#demo" && !location.search) applyLayout(null);
-  else followLink(location.href);
+  else {
+    followLink(location.href);
+    void restoreMix();
+  }
   window.addEventListener("hashchange", () => followLink(location.href));
 }
 
@@ -1406,7 +1550,12 @@ async function enableUpdates() {
         message => (status.textContent = message),
         () => {
           if (closed || !dialog.open || document.hidden) return false;
-          if (live || connecting) disconnect();
+          // An app update should resume the same route on the next launch.
+          if (connection.active) {
+            stopLive();
+            clearUndo();
+            updateMode();
+          }
           return true;
         }
       );

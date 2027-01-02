@@ -11,6 +11,7 @@ struct Report: Decodable {
         var ip = ""
         var mixes = 0
         var clients = 0
+        var issue: String?
     }
     var phase = "idle"
     var status = Status()
@@ -33,7 +34,7 @@ struct Report: Decodable {
         case "invalid": return "Use the current band code. Personal mix codes can’t pair a bridge."
         case "failed": return "The local bridge closed. Try connecting again."
         case "waiting": return status.ip.isEmpty ? "Publish the WING address under Network in the admin portal." : "Enable a mix in the admin portal and publish your changes."
-        case "ready": return status.clients > 0 ? "Each musician controls their assigned mix." : "The first musician to join will read the desk."
+        case "ready": return status.issue ?? (status.clients > 0 ? "Each musician controls their assigned mix." : "The first musician to join will read the desk.")
         case "updating": return "Loading the latest published settings."
         case "offline": return "Check your internet connection and make sure another bridge isn’t running."
         case "idle": return "Enter the band code from the admin portal to load the mixer and enabled mixes."
@@ -187,7 +188,7 @@ struct Panel: View {
     @FocusState private var focused: Bool
     private var report: Report { bridge.report }
     private var route: Report.Status { report.status }
-    private var warning: Bool { ["failed", "invalid", "offline"].contains(report.phase) }
+    private var warning: Bool { ["failed", "invalid", "offline"].contains(report.phase) || route.issue != nil }
 
     private var paused: Bool { bridge.paired && !bridge.running && report.phase == "idle" }
     private var canAct: Bool { bridge.running || (bridge.valid && !bridge.storageBusy) }

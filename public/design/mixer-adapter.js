@@ -136,16 +136,6 @@ function bounded(value, min, max) {
   return clamp(value, min, max);
 }
 
-// Available travel in dB. A group stops at the first member's limit.
-function groupTravel(state, group) {
-  const { level } = state.groups[group.id];
-  const levels = group.members.map(id => state.sends[id].level);
-  return {
-    down: 90 + Math.min(level, ...levels),
-    up: Math.min(6 - level, 10 - Math.max(...levels))
-  };
-}
-
 // Apply the full inverse move from each starting level. The individual
 // setters enforce channel and group limits independently.
 export function balancePeers(peers, delta) {
@@ -218,14 +208,24 @@ export class DemoMixerAdapter {
     const state = this.state(busId),
       current = state.groups[group.id];
     value = bounded(value, -90, 6);
-    const { down, up } = groupTravel(state, group);
-    const delta = clamp(value - current.level, -down, up);
+    const sends = group.members.map(id => state.sends[id]);
+    // The loudest send still limits upward travel.
+    const delta = Math.min(
+      value - current.level,
+      ...sends.map(s => 10 - s.level)
+    );
     // Avoid accumulating floating-point noise across fractional group moves.
     // Even tiny differences look like new edits to the live desk.
-    const offset = level => Number((level + delta).toFixed(10));
-    for (const id of group.members)
-      state.sends[id].level = offset(state.sends[id].level);
-    current.level = offset(current.level);
+    const round = level => Number(level.toFixed(10));
+    for (const send of sends) {
+      // Remember how far the group moved past silence so raising it
+      // restores the original balance without bringing quiet sends in early.
+      const level = round(send.level - (send.belowFloor ?? 0) + delta);
+      send.level = Math.max(-90, level);
+      if (level < -90) send.belowFloor = round(-90 - level);
+      else delete send.belowFloor;
+    }
+    current.level = round(current.level + delta);
     return current.level;
   }
   setGroupPan(busId, group, value) {
@@ -247,7 +247,10 @@ export class DemoMixerAdapter {
     return send;
   }
   setChannelLevel(busId, channelId, value) {
-    return (this.send(busId, channelId).level = bounded(value, -90, 10));
+    const send = this.send(busId, channelId);
+    send.level = bounded(value, -90, 10);
+    delete send.belowFloor;
+    return send.level;
   }
   setChannelPan(busId, channelId, value) {
     const send = this.send(busId, channelId);

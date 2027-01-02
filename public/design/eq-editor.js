@@ -11,7 +11,7 @@ const y = gain => 108 - 6 * Math.max(-15, Math.min(15, gain));
 
 export function editEQ({ bus, eq, live, apply }) {
   let index = 0;
-  const original = JSON.stringify(eq);
+  let original = JSON.stringify(eq);
   $("#eq-mix").textContent = bus.name + " · Bus " + bus.number;
   $("#eq-apply").textContent = live ? "Apply to bus" : "Apply";
   const buttons = eq.bands.map((_, i) => {
@@ -172,4 +172,17 @@ export function editEQ({ bus, eq, live, apply }) {
   };
   draw();
   dialog.showModal();
+  return current => {
+    const updated = JSON.stringify(current);
+    if (updated === original) return;
+    // Keep an in-progress draft intact. Apply checks its original desk state.
+    if (drag || JSON.stringify(eq) !== original) {
+      $("#eq-note").textContent =
+        "EQ changed at the desk. Reopen EQ to see the new settings.";
+      return;
+    }
+    original = updated;
+    eq = structuredClone(current);
+    draw();
+  };
 }

@@ -71,8 +71,9 @@ const stage = initialStage();
 stage.version = 1;
 stage.network.password = "secret";
 stage.mixes[0].hidden = [1];
+stage.mixes[1].number = 4;
 stage.mixes[2].enabled = false;
-let bridge, holdPath, held;
+let bridge, holdPath, held, laggingPath, pendingWrite, stuckPath;
 const timeout = setTimeout(() => {
   bridge?.kill();
   process.exit(1);
@@ -87,7 +88,9 @@ try {
       assert.equal(data.toString("ascii", size, size + 2), ",s");
       const v = Number.parseFloat(data.toString("ascii", size + 4));
       writes.push([path, v]);
-      values.set(path, v);
+      if (path === stuckPath) return;
+      if (path === laggingPath) pendingWrite = v;
+      else values.set(path, v);
       return;
     }
     reads.push(path);
@@ -109,6 +112,11 @@ try {
         ? 1
         : 0;
     tail.writeFloatBE(values.get(path) ?? initial, 16);
+    // The first query after a write can still see the previous value.
+    if (path === laggingPath && pendingWrite !== undefined) {
+      values.set(path, pendingWrite);
+      pendingWrite = undefined;
+    }
     const respond = () =>
       desk.send(Buffer.concat([data, tail]), remote.port, remote.address);
     if (path === holdPath) held = respond;
@@ -204,12 +212,16 @@ try {
   assert.equal(reads.length, 0);
   let losses = 0;
   const requests = [];
-  async function connect(index) {
+  async function connect(index, feedback = false) {
     const mix = stage.mixes[index],
       layout = forMix(stage, mix);
-    const musician = account("phone-" + index);
+    const musician = account(
+      "phone-" + index + "-" + stage.version + "-" + apps.length
+    );
     const { user } = await signInAnonymously(musician.auth);
     const phone = realtime(musician.auth.app, null, true);
+    const state = new DemoMixerAdapter(layout).read(layout.bus.id);
+    const updates = [];
     const link = await connectRoom(
       { code: mix.code, layout },
       new AbortController().signal,
@@ -225,21 +237,56 @@ try {
             return t.exchange(env);
           }
         };
-      }
+      },
+      feedback
+        ? next => {
+            updates.push(next);
+            Object.assign(state, structuredClone(next));
+          }
+        : undefined
     );
     return {
       link,
-      state: link.read(new DemoMixerAdapter(layout).read(layout.bus.id))
+      state: link.read(state),
+      updates
     };
   }
-  const a = await connect(0);
+  const legacy = await connect(0);
   assert.equal(writes.length, 0);
   assert.ok(
     reads.every(p => p.startsWith("/bus/1/") || p.includes("/send/1/"))
   );
   assert.ok(!reads.some(p => p.startsWith("/ch/1/")));
-  assert.equal(a.link.eq, true);
-  assert.equal(a.state.eq.bands[5].frequency, 1000);
+  assert.equal(legacy.link.eq, true);
+  assert.equal(legacy.state.eq.bands[5].frequency, 1000);
+  // An older app still only checks the WING master during idle periods.
+  const initialReads = reads.length;
+  await sleep(10100);
+  await waitFor(() => reads.length > initialReads);
+  assert.deepEqual(reads.slice(initialReads), ["/bus/1/fdr"]);
+  legacy.link.close();
+  const a = await connect(0, true);
+  const listener = await connect(0, true);
+  const joins = requests.length;
+  values.set("/bus/1/fdr", -6);
+  values.set("/bus/1/eq/6g", -1);
+  values.set("/ch/2/send/1/lvl", -9);
+  values.set("/ch/2/send/1/pan", 30);
+  values.set("/ch/2/send/1/on", 1);
+  await waitFor(() => a.state.master === -6 && listener.state.master === -6);
+  assert.equal(a.state.eq.bands[5].gain, -1);
+  assert.deepEqual(a.state.sends[2], { level: -9, pan: 30, muted: false });
+  assert.equal(
+    requests.length,
+    joins,
+    "The bridge pushes without a client refresh"
+  );
+  assert.ok(
+    reads.every(p => p.startsWith("/bus/1/") || p.includes("/send/1/"))
+  );
+  assert.ok(!reads.some(p => p.startsWith("/ch/1/")));
+  assert.equal(writes.length, 0);
+  assert.equal(losses, 0);
   a.state.eq.bands[5].gain = -2.5;
   a.link.push(structuredClone(a.state));
   await waitFor(() => writes.length === 1);
@@ -249,7 +296,10 @@ try {
   a.link.push(structuredClone(a.state));
   await waitFor(() => writes.length === 1);
   assert.deepEqual(writes, [["/ch/2/send/1/lvl", -12]]);
-  await sleep(200);
+  await waitFor(() => listener.state.sends[2].level === -12);
+  assert.equal(listener.state.eq.bands[5].gain, -2.5);
+  assert.equal(a.updates.length, 1, "No feedback loop from our own writes");
+  listener.link.close();
   // A different show can publish without closing the first show's rooms.
   const other = newShow(admin.store, admin.auth.currentUser.uid, "Other");
   const otherStage = await publishShow(
@@ -268,6 +318,27 @@ try {
   assert.equal(await epoch(stage.mixes[0].code), epochBefore);
   const b = await connect(1);
   assert.equal(b.link.eq, false);
+  // A Drums move on Bus 4 updates multiple sends, one of which settles late.
+  const drums = forMix(stage, stage.mixes[1]).groups.find(
+    g => g.id === "drums"
+  );
+  const paths = drums.members.map(id => "/ch/" + id + "/send/4/lvl");
+  laggingPath = paths[0];
+  for (const id of drums.members) b.state.sends[id].level = -3;
+  b.link.push(structuredClone(b.state));
+  await waitFor(
+    () => losses || reads.filter(p => p === laggingPath).length >= 4
+  );
+  assert.equal(
+    losses,
+    0,
+    "A stale confirmation should trigger a read, not a disconnect"
+  );
+  assert.deepEqual(
+    writes.splice(1),
+    paths.map(p => [p, -3])
+  );
+  laggingPath = undefined;
   b.state.master = -8;
   b.link.push(structuredClone(b.state));
   await waitFor(() => writes.length === 2);
@@ -352,6 +423,19 @@ try {
     mixes: 3,
     revision: stage.version
   });
+  // A write that never takes effect must still disconnect, without retries.
+  const d = await connect(1);
+  const stuck = "/bus/" + stage.mixes[1].number + "/fdr";
+  const previous = values.get(stuck);
+  stuckPath = stuck;
+  d.state.master = -12;
+  d.link.push(structuredClone(d.state));
+  await waitFor(() => writes.length === 3);
+  await waitFor(() => losses === 3);
+  assert.equal(values.get(stuck), previous);
+  assert.deepEqual(writes.pop(), [stuck, -12]);
+  assert.equal(writes.length, 2);
+  assert.match(events, /WING didn’t confirm a change/);
   for (const code of [stage.bandCode, ...stage.mixes.map(m => m.code)])
     assert.ok(!events.includes(code));
   const shutdown = once(bridge, "exit");

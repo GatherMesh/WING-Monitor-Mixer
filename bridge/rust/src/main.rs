@@ -239,6 +239,18 @@ async fn shutdown() {
     let _ = tokio::signal::ctrl_c().await;
 }
 
+fn rejection_reason(error: &anyhow::Error) -> &'static str {
+    // Only fixed, operator-facing messages may enter the desktop pipe.
+    match error.to_string().as_str() {
+        "No WING reply" => "Incomplete WING reply. Check the mixer network and OSC.",
+        "Desk changed" => "A control changed at the desk. Reconnect to read the mix.",
+        "EQ model changed" => "The EQ model changed. Reconnect to read the mix.",
+        "Expired" => "A request expired. Check the connection and reconnect.",
+        "Unconfirmed change" => "The WING didn’t confirm a change. Check the mix before retrying.",
+        _ => "Request rejected. Reconnect to read the desk.",
+    }
+}
+
 async fn serve(
     config: &Config,
     login: &mut Login,
@@ -256,12 +268,50 @@ async fn serve(
     let mut peers: HashMap<(String, String), Peer> = HashMap::new();
     let mut busy: HashMap<String, (String, AbortHandle)> = HashMap::new();
     let mut tasks = FuturesUnordered::new();
+    // Stagger bus reads and share one sample across listeners on the same mix.
+    let mut buses = rooms.iter().cycle();
+    let mut poll = interval(Duration::from_millis(850 / rooms.len().max(1) as u64));
+    poll.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    let mut sampling = HashMap::new();
+    let mut samples = FuturesUnordered::new();
     let mut connected = HashSet::new();
     let mut heartbeat = interval(Duration::from_secs(15));
     let mut renewal = Box::pin(renew(config, login.refresh_token.clone()));
     let mut replies = HashSet::new();
     loop {
         let msg = tokio::select! {
+            _ = poll.tick(), if !rooms.is_empty() => {
+                let (room, mix) = buses.next().unwrap();
+                if busy.contains_key(room) || sampling.contains_key(room) {
+                    continue;
+                }
+                let mut listeners = peers.iter().filter(|((r, _), p)| r == room && p.feedback).peekable();
+                if listeners.peek().is_none() {
+                    continue;
+                }
+                let eq = listeners.any(|(_, peer)| peer.has_eq(mix));
+                let (handle, registration) = AbortHandle::new_pair();
+                sampling.insert(room, handle);
+                samples.push(async move {
+                    (room, mix, Abortable::new(mix.snapshot(eq), registration).await)
+                });
+                continue;
+            }
+            Some((room, mix, result)) = samples.next(), if !samples.is_empty() => {
+                sampling.remove(room);
+                let Ok(sample) = result else {continue};
+                // An incomplete sample makes subscribers reconnect for a fresh read.
+                let values = sample.unwrap_or_default();
+                for ((r, uid), peer) in &mut peers {
+                    if r == room && peer.feedback
+                        && let Some(reply) = mix.feedback(uid, peer, &values)?
+                    {
+                        let path = format!("/rooms/{room}/replies/{uid}");
+                        replies.insert(db.request("p",json!({"p":path,"d":reply})).await?);
+                    }
+                }
+                continue;
+            }
             _ = heartbeat.tick() => {
                 db.ping().await?;
                 continue;
@@ -284,15 +334,15 @@ async fn serve(
                     Ok((payload,peer)) => {
                         connected.insert(key.clone());
                         peers.insert(key,peer);
+                        status.client_count(connected.len());
                         payload
                     }
-                    Err(_) => {
+                    Err(error) => {
                         connected.remove(&key);
-                        eprintln!("Request rejected or desk unconfirmed. Reconnect to read the desk.");
+                        status.rejected(connected.len(), rejection_reason(&error));
                         "rejected".into()
                     }
                 };
-                status.client_count(connected.len());
                 replies.insert(db.request("p",json!({"p":path,"d":reply})).await?);
                 continue;
             }
@@ -337,6 +387,10 @@ async fn serve(
                 continue;
             }
             let key = (room.clone(), uid.to_string());
+            // Commands take priority. Never deliver a read started before a write.
+            if let Some(sample) = sampling.get(room) {
+                sample.abort();
+            }
             let peer = peers.remove(&key);
             if (env.is_null() || busy.contains_key(room)) && connected.remove(&key) {
                 status.client_count(connected.len());
@@ -346,6 +400,10 @@ async fn serve(
                     abort.abort();
                 }
                 if !env.is_null() {
+                    status.rejected(
+                        connected.len(),
+                        "Mix busy. Reconnect after the current move finishes.",
+                    );
                     let path = format!("/rooms/{room}/replies/{uid}");
                     replies.insert(db.request("p", json!({"p":path,"d":"rejected"})).await?);
                 }

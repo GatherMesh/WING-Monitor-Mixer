@@ -1656,6 +1656,32 @@ input[type="checkbox"] {
 .live #connection::before {
   background: #6fe795;
 }
+.session:not(.live) #connection,
+.session:not(.live) #select-bus .mode {
+  color: #ffac87;
+}
+.session:not(.live) #connection::before {
+  background: currentColor;
+}
+#link-dialog {
+  width: min(395px, 94vw);
+}
+#link-route {
+  color: var(--gold);
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+#link-title {
+  margin: 8px 0 4px;
+  font-size: 23px;
+}
+#link-dialog.offline #link-title {
+  color: #ffac87;
+}
+#link-detail {
+  font-size: 15px;
+}
 @media (max-width: 960px), (max-height: 500px) {
   .mode {
     display: inline;

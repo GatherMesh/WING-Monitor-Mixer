@@ -17,6 +17,49 @@ function channels(mixer, ids) {
   });
 }
 
+await test("a group can move below unity with any or all channels fully down", () => {
+  const mixer = new DemoMixerAdapter();
+  const group = defaultGroups[1];
+  const move = level => mixer.setGroupLevel("bus1", group, level);
+  move(0);
+  for (const levels of [
+    [0, 0],
+    [0, -90],
+    [-90, -90],
+    [-89.7, -6]
+  ]) {
+    group.members.forEach((id, i) =>
+      mixer.setChannelLevel("bus1", id, levels[i])
+    );
+    const before = mixer.read("bus1");
+    for (const target of [-6, -90, -3, -0.1]) {
+      assert.equal(move(target), target);
+      assert.deepEqual(
+        group.members.map(id => mixer.send("bus1", id).level),
+        levels.map(level =>
+          Math.max(-90, Math.round((level + target) * 10) / 10)
+        )
+      );
+    }
+    move(0);
+    assert.deepEqual(mixer.read("bus1"), before);
+  }
+});
+
+await test("editing a channel after it bottoms out replaces its previous balance", () => {
+  const mixer = new DemoMixerAdapter();
+  const group = defaultGroups[1];
+  mixer.setChannelLevel("bus1", 2, -89);
+  mixer.setGroupLevel("bus1", group, -15);
+  const snapshot = mixer.read("bus1");
+  mixer.setChannelLevel("bus1", 2, -20);
+  mixer.setGroupLevel("bus1", group, -9);
+  assert.equal(mixer.send("bus1", 2).level, -14);
+  mixer.restore("bus1", snapshot);
+  mixer.setGroupLevel("bus1", group, -9);
+  assert.equal(mixer.send("bus1", 2).level, -89);
+});
+
 await test("a 3 dB drag moves each of ten other faders by 3 dB in the opposite direction", () => {
   const mixer = new DemoMixerAdapter();
   const ids = Array.from({ length: 10 }, (_, i) => i + 2);

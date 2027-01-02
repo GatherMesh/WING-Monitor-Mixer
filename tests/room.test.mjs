@@ -3,7 +3,12 @@ import assert from "node:assert/strict";
 import { setImmediate as tick } from "node:timers/promises";
 import { createSocket, Socket } from "node:dgram";
 import { once } from "node:events";
-import { roomHandler, connectRoom, lifetime } from "../public/design/room.js";
+import {
+  cloudDrags,
+  roomHandler,
+  connectRoom,
+  lifetime
+} from "../public/design/room.js";
 import {
   newCode,
   newToken,
@@ -21,7 +26,7 @@ const layout = {
   channels: [{ id: 7 }],
   groups: []
 };
-async function setup(standardEQ = false) {
+async function setup(standardEQ = false, onchange, editing) {
   const code = newCode(),
     epoch = newToken(),
     uid = "test";
@@ -71,7 +76,9 @@ async function setup(standardEQ = false) {
     () => {
       state.lost = true;
     },
-    open
+    open,
+    onchange,
+    editing
   );
   const mix = link.read(new DemoMixerAdapter(layout).read(layout.bus.id));
   return {
@@ -89,6 +96,166 @@ async function setup(standardEQ = false) {
     state
   };
 }
+
+await test("cloud pushes are bound to the current reply and advance only in order", async () => {
+  const code = newCode(),
+    secret = roomSecret(code),
+    epoch = newToken(),
+    uid = "phone";
+  let receive,
+    token,
+    lost = false;
+  const updates = [],
+    requests = [];
+  const purpose = direction =>
+    "wing-room-v1:" + direction + ":" + epoch + ":" + uid;
+  const link = await connectRoom(
+    { code, layout },
+    new AbortController().signal,
+    () => {
+      lost = true;
+    },
+    async () => ({
+      epoch,
+      uid,
+      now: Date.now,
+      close() {},
+      onFeedback(listener) {
+        receive = listener;
+      },
+      async exchange({ payload }) {
+        const request = unseal(secret, payload, purpose("request"));
+        requests.push(request);
+        token = newToken();
+        return seal(
+          secret,
+          { id: request.id, token, feedback: true, values: [0, 0, 0, 0, 0, 0] },
+          purpose("reply")
+        );
+      }
+    }),
+    next => updates.push(next)
+  );
+  link.read(new DemoMixerAdapter(layout).read(layout.bus.id));
+  const push = (token, revision, master) =>
+    receive(
+      seal(
+        secret,
+        {
+          token,
+          revision,
+          values: [master, 0, 0, 0, 0, 0]
+        },
+        purpose("feedback")
+      )
+    );
+  const first = token;
+  push(first, 2, -7);
+  push(first, 1, -6);
+  push(first, 2, -7);
+  assert.equal(updates.length, 1);
+  assert.equal(requests.length, 1);
+  updates[0].master = -5;
+  link.push(updates[0]);
+  await tick();
+  assert.equal(requests[1].revision, 2);
+  assert.deepEqual(requests[1].changes, [[0, -5]]);
+  push(first, 3, -10);
+  assert.equal(updates.length, 1);
+  assert.equal(lost, false);
+  push(token, 1, 99);
+  assert.equal(lost, true);
+  push(token, 2, -12);
+  assert.equal(updates.length, 1);
+});
+
+await test("snapshot-only bridges follow desk changes without echoing them", async t => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  const updates = [];
+  const { link, values, sent, writes, state } = await setup(true, next =>
+    updates.push(next)
+  );
+  values.set("/bus/2/mute", 1);
+  values.set("/bus/2/eq/1g", -3);
+  values.set("/ch/7/send/2/lvl", -8.2);
+  values.set("/ch/7/send/2/pan", 24);
+  values.set("/ch/7/send/2/on", 1);
+  for (let i = 0; i < 2; i++) {
+    t.mock.timers.tick(1500);
+    await tick();
+  }
+  assert.equal(updates.length, 1);
+  assert.equal(updates[0].muted, true);
+  assert.equal(updates[0].eq.bands[0].gain, -3);
+  assert.deepEqual(updates[0].sends[7], { level: -8.2, muted: false, pan: 24 });
+  assert.deepEqual(writes, []);
+  link.push({ ...updates[0], master: -4 });
+  await tick();
+  assert.deepEqual(writes, [["/bus/2/fdr", -4]]);
+  assert.equal(state.lost, false);
+  link.close();
+  t.mock.timers.tick(9000);
+  assert.equal(sent.length, 4);
+});
+
+await test("a cloud drag defers feedback and never overwrites a concurrent desk edit", async t => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  for (const conflict of [false, true]) {
+    let editing = true;
+    const updates = [];
+    const { link, mix, state, writes, values } = await setup(
+      false,
+      next => updates.push(next),
+      () => editing
+    );
+    values.set("/bus/2/fdr", -7);
+    t.mock.timers.tick(1500);
+    await tick();
+    assert.equal(updates.length, 0);
+    editing = false;
+    if (conflict) mix.master = -9;
+    else mix.sends[7].pan = 12;
+    link.push(mix);
+    await tick();
+    assert.equal(state.lost, conflict);
+    if (!conflict) {
+      assert.equal(updates[0].master, -7);
+      assert.equal(updates[0].sends[7].pan, 12);
+    }
+    assert.deepEqual(writes, conflict ? [] : [["/ch/7/send/2/pan", 12]]);
+    link.close();
+  }
+});
+
+await test("cancelled cloud drags restore unsent edits and leave the room usable", async () => {
+  const { link, mix, sent, state, writes } = await setup();
+  const drags = cloudDrags(
+    () => structuredClone(mix),
+    previous => Object.assign(mix, previous),
+    () => link.push(structuredClone(mix))
+  );
+  const initial = structuredClone(mix);
+  drags.begin(1);
+  mix.sends[7].level = -6;
+  drags.begin(2);
+  mix.master = -3;
+  drags.finish(1, true);
+  assert.ok(drags.active);
+  drags.finish(2);
+  assert.deepEqual(mix, initial);
+  assert.equal(sent.length, 1);
+  drags.begin(3);
+  mix.master = -4;
+  drags.finish(3);
+  await tick();
+  assert.equal(state.lost, false);
+  assert.deepEqual(writes, [["/bus/2/fdr", -4]]);
+  drags.begin(4);
+  mix.master = -8;
+  drags.clear();
+  drags.finish(4);
+  assert.equal(sent.length, 2);
+});
 
 await test("the cloud only writes EQ on a confirmed standard bus and rejects model changes", async () => {
   const { link, mix, values, writes, state } = await setup(true);
@@ -224,4 +391,55 @@ await test("bridge reads and writes WING packets through a loopback UDP peer", a
   const received = once(peer, "message", { signal: AbortSignal.timeout(1500) });
   await desk.write([[path, -8]], () => true);
   assert.equal((await received)[0].toString("base64"), packet(path, -8));
+});
+
+await test("idle cloud probes read only the assigned master and preserve conflict detection", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { desk, values, link, mix, state, writes } = await setup();
+  const read = t.mock.method(desk, "read");
+  values.set("/bus/2/fdr", -5);
+  t.mock.timers.tick(10000);
+  await tick();
+  assert.deepEqual(read.mock.calls[0].arguments[0], ["/bus/2/fdr"]);
+  assert.equal(state.lost, false);
+  mix.master = -6;
+  link.push(mix);
+  await tick();
+  assert.equal(state.lost, true);
+  assert.deepEqual(writes, []);
+});
+
+await test("a silent console behind a healthy cloud room loses the link without writing", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { desk, state, sent, writes } = await setup();
+  desk.read = async () => {
+    throw Error("No reply");
+  };
+  t.mock.timers.tick(10000);
+  await tick();
+  assert.equal(state.lost, true);
+  t.mock.timers.tick(10000);
+  assert.equal(sent.length, 2);
+  assert.deepEqual(writes, []);
+});
+
+await test("a move made during an idle check is sent once after confirmation", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { desk, link, mix, writes, state } = await setup();
+  const read = desk.read;
+  let release;
+  desk.read = () =>
+    new Promise(resolve => {
+      release = resolve;
+    });
+  t.mock.timers.tick(10000);
+  mix.master = -5;
+  link.push(mix);
+  assert.deepEqual(writes, []);
+  desk.read = read;
+  release([0]);
+  await tick();
+  assert.equal(state.lost, false);
+  assert.deepEqual(writes, [["/bus/2/fdr", -5]]);
+  link.close();
 });

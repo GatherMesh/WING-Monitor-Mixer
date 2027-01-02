@@ -51,7 +51,11 @@ export function parameters({ bus, channels }) {
         max,
         read: s => encode((master ? s : s.sends[id])[key]),
         apply: (s, v) => {
-          (master ? s : s.sends[id])[key] = decode(v);
+          const target = master ? s : s.sends[id];
+          const value = decode(v);
+          if (key === "level" && value !== target.level)
+            delete target.belowFloor;
+          target[key] = value;
         }
       });
     };
@@ -87,7 +91,8 @@ export async function connectWing(
   signal,
   offline,
   onchange,
-  transport = udp
+  transport = udp,
+  editing = () => false
 ) {
   if (!validIP(layout.network.ip)) throw Error("Invalid IP");
   const params = parameters(layout),
@@ -97,20 +102,24 @@ export async function connectWing(
     pending = new Map(),
     sent = new Map();
   let closed = false,
+    dirty = false,
     standard = false,
     eqReady = false,
     checkingEQ = false,
     poll,
     flush,
     subscription,
+    opened = false,
+    lastReply,
     snapshot;
   function close() {
     if (closed) return;
     closed = true;
     clearInterval(poll);
     clearInterval(flush);
+    signal.removeEventListener("abort", close);
     subscription?.remove().catch(() => {});
-    transport.close().catch(() => {});
+    if (opened) transport.close().catch(() => {});
   }
   function failed() {
     if (closed) return;
@@ -138,17 +147,21 @@ export async function connectWing(
       (param.max === 1 && !Number.isInteger(value))
     )
       return;
-    seen.set(key, Date.now());
-    if (pending.has(key) || Date.now() - (sent.get(key) || 0) < 500) return;
+    lastReply = Date.now();
+    seen.set(key, lastReply);
+    if (pending.has(key) || lastReply - (sent.get(key) ?? -Infinity) < 500)
+      return;
+    if (snapshot && value !== values.get(key)) dirty = true;
     values.set(key, value);
   }
   function read(state) {
     for (const [key, param] of params) param.apply(state, values.get(key));
-    snapshot = state;
+    snapshot = structuredClone(state);
     return state;
   }
   function push(next) {
     if (closed || !snapshot) return;
+    if (stale()) return failed();
     let changedEQ = false;
     for (const [key, param] of params) {
       const value = param.read(next);
@@ -168,6 +181,12 @@ export async function connectWing(
       void send([packet(eq.model)]);
     }
   }
+  function stale() {
+    const now = Date.now();
+    return (
+      now - lastReply > 2500 || [...seen.values()].some(t => now - t > 4500)
+    );
+  }
   async function send(batch) {
     if (closed) return;
     try {
@@ -181,8 +200,9 @@ export async function connectWing(
   try {
     subscription = await transport.addListener("packet", receive);
     if (signal.aborted) throw Error();
-    await transport.open({ ip: layout.network.ip });
     signal.addEventListener("abort", close, { once: true });
+    opened = true;
+    await transport.open({ ip: layout.network.ip });
     for (
       let attempt = 0;
       attempt < 8 && values.size !== params.size;
@@ -220,7 +240,15 @@ export async function connectWing(
     const queries = Array.from(params.keys(), key => packet(key));
     if (eqReady) queries.unshift(packet(eq.model));
     flush = setInterval(() => {
+      // Coalesce the incoming OSC burst without waiting another poll cycle.
+      if (dirty && !pending.size && !editing()) {
+        dirty = false;
+        const prev = snapshot;
+        const next = read(structuredClone(prev));
+        if (JSON.stringify(next) !== JSON.stringify(prev)) onchange(next);
+      }
       if (!pending.size || checkingEQ) return;
+      if (stale()) return failed();
       const batch = [];
       for (const [key, value] of pending) {
         batch.push(packet(key, value));
@@ -231,12 +259,7 @@ export async function connectWing(
       void send(batch);
     }, 65);
     poll = setInterval(() => {
-      if ([...seen.values()].some(t => Date.now() - t > 4500)) return failed();
-      if (snapshot && !pending.size) {
-        const prev = snapshot;
-        const next = read(structuredClone(prev));
-        if (JSON.stringify(next) !== JSON.stringify(prev)) onchange(next);
-      }
+      if (stale()) return failed();
       void send(queries);
     }, 850);
     return { read, push, close, eq: eqReady };

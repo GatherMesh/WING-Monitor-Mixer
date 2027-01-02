@@ -393,6 +393,7 @@
         />
         <p class="error" role="alert" id="join-error" hidden></p>
         <button class="primary" id="join-submit">Join mix</button>
+        <button type="button" id="forget-saved" hidden>Forget saved mix</button>
         <button type="button" id="practice">Try practice mix</button>
         <a id="manage-shows" href="/admin/" hidden>Create or manage shows</a>
         <a
@@ -443,6 +444,8 @@
           The held fader and Master stay fixed. Release to finish.<br />
           <b>Pan</b> by dragging the L–R bar or tap it to open a larger slider.
           Double-tap the slider to centre it.<br />
+          <b>Undo</b> steps back one change per tap. A group move or rebalance
+          counts as one change.<br />
           <b>Mixbus</b> changes when you select a name in the top bar.<br />
           <b>Lock</b> prevents accidental adjustments.</p
         >
@@ -452,6 +455,27 @@
         >
       </div></dialog
     >
+    <dialog
+      id="link-dialog"
+      aria-labelledby="link-title"
+      aria-describedby="link-detail"
+    >
+      <div class="dialog-body">
+        <p id="link-route"></p>
+        <div role="status" aria-live="polite" aria-atomic="true">
+          <h1 id="link-title"></h1>
+          <p id="link-detail"></p>
+        </div>
+        <p class="small-note"
+          >Controls are paused until the mixer replies. Reconnecting reads
+          current levels and never resends a move.</p
+        >
+        <div class="dialog-actions">
+          <button id="link-stop">Stop retrying</button>
+          <button class="primary" id="link-retry">Retry now</button>
+        </div>
+      </div>
+    </dialog>
     <dialog id="connection-dialog" aria-labelledby="connection-title"
       ><header class="dialog-header"
         ><h1 id="connection-title">Connection</h1

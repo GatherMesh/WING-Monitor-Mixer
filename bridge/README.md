@@ -14,7 +14,7 @@ The app requires no operator account or local configuration file. Firebase assig
 
 **Anyone with the band code can pair a bridge.** Share it only with trusted people. Use individual codes for musicians who need just one mix. The full band message includes the personal codes as well. Replacing the band code and publishing disconnects paired bridges. Rotate personal codes separately if shared. If the portal reports a bridge sync failure, disconnect the bridge until a successful sync.
 
-The bridge opens no OSC connection on startup. A musician’s first request reads their mix. A change affects only controls on that same bus. The bridge cancels pending work when it sees a disconnect. It cannot recall packets already sent. Publication closes the previous rooms and loads the updated settings. Musicians must reconnect after changes or loss of connectivity.
+The bridge opens no OSC connection on startup. A musician’s first request reads their mix. A change affects only controls on that same bus. The bridge cancels pending work when it sees a disconnect. It cannot recall packets already sent. Publication closes the previous rooms and loads the updated settings. Musicians must reconnect after a layout change. The app retries temporary outages automatically.
 
 ## Builds and command line
 
@@ -39,9 +39,15 @@ The Rust process listens to the encrypted route for the supplied band code. It o
 
 ## At soundcheck
 
-Start at low volume. Open a personal link in the web or mobile app and select **Connect via cloud**. Check that joining leaves the desk untouched. Verify that a small change affects only the intended send, then check pan, mute and groups. Move a control at the desk and select **Refresh from desk** to read it again. Stop the bridge and check that the musician returns to Plan. Connecting again replaces unsaved edits.
+Start at low volume. Open a personal link in the web or mobile app and select **Connect via cloud**. Check that joining leaves the desk untouched. Verify that a small change affects only the intended send, then check pan, mute and groups. Open **Channels**, move a send at the desk and check that its fader follows automatically. Repeat with the master. Stop the bridge and check that the app shows **Mixer offline**. Restart it and check that the app reads the mix again without replaying any edits.
 
-A drag sends its final position on release. The bridge reads only the changed controls before writing and checks them again after writing. There is no meter stream, background mixer polling or command history. A busy mix, a conflicting edit, a timeout or an incomplete reply can require reconnecting. An unconfirmed command may already have affected the console. Check the desk before trying again. OSC batches are not atomic.
+A drag sends its final position on release. If the phone cancels a drag before release, the app rolls back the unsent moves, including any simultaneous drags, and keeps the room open.
+
+The Rust bridge checks each subscribed mix about every 850 ms. It shares one desk read across listeners and sends an encrypted update to each listener whose settings changed. A musician’s command takes priority over a background read. Older bridges and the Node reference bridge use automatic client reads every 1.5 seconds instead. There is no meter stream or command history.
+
+Before writing, the bridge checks the affected controls against the desk settings the client has seen. It checks them again after writing. If the WING still reports a previous position, the Rust bridge can check twice more within the original deadline. It never repeats the write. After ten idle seconds, a client receiving automatic bridge updates checks the assigned master fader with a read-only request.
+
+A busy mix, a conflicting edit, a timeout or an incomplete reply can require reconnecting. Check the bridge window for the reason when it rejects a request. An unconfirmed command may already have affected the console. Check the desk before trying again. OSC batches are not atomic.
 
 ### Master EQ
 
@@ -53,7 +59,7 @@ At soundcheck, verify a small cut on one band and undo it. The on/bypass switch 
 
 Blaze supports [200,000 simultaneous connections per database](https://firebase.google.com/docs/database/usage/limits). Count one connection per bridge process and per cloud client, including extra tabs. For example, 5,000 musicians across 500 bridges use about 5,500 connections.
 
-Each join, refresh or completed adjustment normally writes one request and one reply. Firebase may throttle sustained traffic above 1,000 writes per second per database. At 5,000 connected musicians, one adjustment each every 10 seconds on average would reach that rate before joins and cleanup. Measure peaks during soundcheck.
+Each join, refresh, idle check or completed adjustment normally writes one request and one reply. Each automatic bridge update adds one write per affected listener. Unchanged background samples add no writes. Older bridges incur a request and reply per automatic read. Firebase may throttle sustained traffic above 1,000 writes per second per database. At 5,000 connected musicians, one adjustment each every 10 seconds on average would reach that rate before joins and cleanup. Measure peaks during soundcheck.
 
 Check [Blaze pricing](https://firebase.google.com/pricing) and [monitor downloads](https://firebase.google.com/docs/database/usage/monitor-usage) during a representative rehearsal. Connection and protocol overhead count toward the bill. Set budget alerts for the project and track Hosting, Firestore and Authentication usage separately.
 
