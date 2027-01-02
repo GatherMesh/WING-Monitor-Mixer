@@ -321,7 +321,8 @@ function bindFader(input, item, faders) {
   });
 }
 
-const speeds = { volume: 0.25, pan: 0.25 };
+const defaultPanSpeed = 0.25;
+const speeds = { volume: 0.25, pan: defaultPanSpeed };
 for (const picker of $$("[data-speed]")) {
   const kind = picker.dataset.speed;
   const key = "gather-drag-" + kind;
@@ -378,13 +379,21 @@ function bindSlider(
       return;
     suppressClick = false;
     const rect = rail.getBoundingClientRect();
+    let length = vertical ? rect.height : rect.width;
+    // At the default speed, a touch drag on a strip can use the screen width
+    // to sweep the full pan range.
+    if (open && event.pointerType === "touch")
+      length = Math.max(
+        length,
+        document.documentElement.clientWidth * defaultPanSpeed
+      );
     gesture = {
       id: event.pointerId,
       time: event.timeStamp,
       start: event[axis],
       across: event[cross],
       origin: vertical ? rect.top : rect.left,
-      length: vertical ? rect.height : rect.width,
+      length,
       position: position(Number(input.value)),
       value: Number(input.value),
       dragging: false,
@@ -397,6 +406,7 @@ function bindSlider(
     }
     if (live?.cloud) cloudGestures.add(event.pointerId);
     area.setPointerCapture(event.pointerId);
+    area.toggleAttribute("data-slider-active", true);
     input.focus({ preventScroll: true });
   });
 
@@ -455,6 +465,7 @@ function bindSlider(
   function finish() {
     clearTimeout(gesture.timer);
     if (gesture.balance) bank.classList.remove("balancing");
+    area.removeAttribute("data-slider-active");
     gesture = null;
   }
   area.addEventListener("pointerup", event => {
@@ -1151,7 +1162,7 @@ let refreshTimer;
 function refreshWhenIdle() {
   clearTimeout(refreshTimer);
   if (!live) return;
-  if ($(".fader-area:active,.pan-button:active,#pan-dialog[open]"))
+  if ($("[data-slider-active],#pan-dialog[open]"))
     refreshTimer = setTimeout(refreshWhenIdle, 150);
   else render();
 }

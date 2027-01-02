@@ -49,9 +49,10 @@ await test("public pages, download targets and crawler boundaries", async t => {
       assert.equal(metadata.downloadUrl, stores[os]);
       continue;
     }
+    assert.equal(metadata.name, "MonitorPilot Bridge");
     const root =
       "https://github.com/GatherMesh/WING-Monitor-Mixer/releases/latest/download/";
-    assert.ok(metadata.downloadUrl.startsWith(root));
+    assert.ok(metadata.downloadUrl.startsWith(root + "MonitorPilot-Bridge-"));
     assert.ok(workflow.includes(metadata.downloadUrl.slice(root.length)));
   }
 });
